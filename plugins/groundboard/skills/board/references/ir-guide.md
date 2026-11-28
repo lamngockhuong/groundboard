@@ -386,7 +386,8 @@ An endpoint whose handler has logic worth a board of its own says so with `handl
 so. Pick the shape from what the handler does: `flow` when it branches for real (two outcomes
 or more besides the 404 of its first read), `state` when it sets a status column with a named
 set of values (`status = 'CANCELLED'`), `sequence` when it sends a request over the network while
-it runs (an identity provider, another API, a queue, S3 `PutObject`); when several hold,
+it runs (an identity provider, another API, a queue, S3 `PutObject`, a cache such as Redis,
+unless the person chose to leave cache calls out); when several hold,
 `sequence` before `state` before `flow`. A handler that only reads or writes a table, with at
 most one "not found" branch, gets no `handler`. Adding or deleting a marker row (a
 `suspensions` row) is a `writes` edge, not a state change; signing a URL on the spot (an S3

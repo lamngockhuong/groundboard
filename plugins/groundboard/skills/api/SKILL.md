@@ -123,12 +123,20 @@ which one:
 | branches for real: two or more outcomes besides the 404 of its first read (a permission, the current state, a conflict) | `flow` | a flow board |
 | sets a status column that has a named set of values (`status = 'CANCELLED'`, an enum) | `state` | a state machine |
 | adds or deletes a marker row (suspend and lift through a `suspensions` table) | not `state`: it is a `writes` edge, plus `flow` when it branches (already suspended, so 409) | a flow board, or the card |
-| sends a request over the network while it runs: an identity provider such as Cognito, another API, a message to a queue, S3 `PutObject` or `GetObject` | `sequence` | a sequence board |
+| sends a request over the network while it runs: an identity provider such as Cognito, another API, a message to a queue, S3 `PutObject` or `GetObject`, a cache such as Redis or Valkey (see below) | `sequence` | a sequence board |
 | signs a URL on the spot (an S3 presigned URL with `getSignedUrl`, a CloudFront signer) | not `sequence`: signing is a computation, with no request. Pick by the rows above (usually no `handler`, or `flow` when it checks a permission on the document) | as the row it falls in |
 
 When several hold, prefer `sequence`, then `state`, then `flow`. Cite in `handler.sourceIds`
 the very line that makes it so: the outside call, the state change, the branch. When you hesitate
-between two rows, say which and why in the report (step 6), so the reader sees the call. An endpoint
+between two rows, say which and why in the report (step 6), so the reader sees the call.
+
+A call to a cache (Redis, Valkey, Memcached) is a request over the network, so it counts for
+`sequence`. Whether the reader wants it drawn is theirs to choose: a handler that writes the
+database and then only evicts a cache key may read better as a card. The first time a handler's
+only call out is to a cache, ask the person once, for the whole run: "count cache calls as calls
+out (`sequence`), or leave them out and pick the shape from the rest of the handler?" Apply the
+answer to every endpoint. With nobody to ask, count them, and record the choice as an
+assumption in the report. An endpoint
 with `handler` and nothing that explains it is listed by `check_atlas` and marked "No flow
 yet" in the viewer.
 
@@ -215,6 +223,7 @@ run `npx groundboard png <file> --check-sources .`, so the image says its source
 - how many endpoints have a guard and how many have none found, and the `reads`, `writes` and
   `enqueues` edges by target board; queries and jobs left without an edge because their board
   does not exist yet;
+- whether cache calls counted as calls out, and whether the person chose that or you assumed it;
 - the mode, and the grounding `check_atlas` prints for each board;
 - the reader level and the "surely knows" list, saying whether the person who gave the task
   picked the level or you inferred it, and the terms you explained in a `detail`.
