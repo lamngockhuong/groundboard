@@ -87,6 +87,16 @@ These run from the build. After changing `packages/*`, run `pnpm -r build` again
 build as an MCP server and loading the plugin from a clone are described in the README under
 [Run from source](README.md#run-from-source).
 
+### Trying the skills on another repository
+
+To run the skills against another repository with your local build, call the built CLI directly:
+`node <clone>/packages/groundboard/dist/cli.mjs <args>`, or the `groundboard` alias from
+[Run from source](README.md#run-from-source). Do not use `npx --package=<path to the clone>`:
+npx installs the package again on every call, which takes 15 to 20 seconds a command against
+about one second for the built file. To check a whole atlas, run
+`groundboard atlas check` once rather than `groundboard validate` on each board; `validate` also
+takes several files in one run.
+
 ## Checks
 
 A pull request runs these on Node 24 and 26 (`.github/workflows/ci.yml`); run them before

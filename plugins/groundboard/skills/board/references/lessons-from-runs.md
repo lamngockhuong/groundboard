@@ -12,6 +12,13 @@ Sources so far:
   comparing its images with the viewer's own export; the known gaps are in
   `packages/png/README.md`.
 - **Contrast fix**: PR #33, 2026-11-27, which raised the board palette to readable contrast.
+- **Field run of `api` and `board` on a large atlas**: 2026-11-28, eight agents on one project's
+  atlas (155 boards, 48 API boards, 220 endpoints, 26 new sequence and state boards). What it
+  taught became steps and checks rather than rules here, so it adds none below: short edge ids
+  and a limit of 128 characters, `"direction": "down"` for a long chain of checks and the
+  renderer's warning about a wide flow, the `handler.shape` table of the `api` skill (a marker
+  row is not a state change, signing a URL is not a call out), `about` for a question on a
+  sequence board, a warning for every dropped field, and `png --check-sources`.
 
 All runs so far used the default model, so there is no per-model section yet. One run per
 source: these are observed habits, not statistics.
