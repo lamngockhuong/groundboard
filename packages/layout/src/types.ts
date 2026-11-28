@@ -181,10 +181,21 @@ export interface LaidOutSequenceFragment {
   operands: Array<{ id: string; y: number; guard?: LaidOutText }>;
 }
 
+/** The line that joins a question or a note to the message it is about. */
+export interface LaidOutAnchor {
+  nodeId: string;
+  /** The message's edge id. */
+  edgeId: string;
+  /** From right of the message's label or arrow to the node's left side. */
+  points: Point[];
+}
+
 /** What a sequence board draws besides its participants and messages. */
 export interface LaidOutSequence {
   lifelines: Array<{ participantId: string; x: number; y1: number; y2: number }>;
   fragments: LaidOutSequenceFragment[];
+  /** Only when a question or a note is about a message. */
+  anchors?: LaidOutAnchor[];
 }
 
 /** Everything a renderer needs; renderers never see the layout engine. */

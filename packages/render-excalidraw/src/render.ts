@@ -43,6 +43,7 @@ import {
 import { renderNotes } from "./notes.ts";
 import { REFERENCE_PREFIX, type ReferenceImage, renderReferences } from "./references.ts";
 import {
+  renderAnchors,
   renderFragment,
   renderLifelines,
   renderMessage,
@@ -574,6 +575,7 @@ export function renderExcalidraw(
       nodeId: source.id,
       kind: source.kind,
       ...(source.detail !== undefined ? { detail: source.detail } : {}),
+      ...(source.about !== undefined ? { about: source.about } : {}),
       ...(source.ref !== undefined ? { ref: source.ref } : {}),
       ...(source.role !== undefined ? { role: source.role } : {}),
       ...(source.action !== undefined ? { action: source.action } : {}),
@@ -605,6 +607,7 @@ export function renderExcalidraw(
   // elements wireframe parts inside them, and chips small dashed boxes.
   if (laidOut.sequence !== undefined) {
     background.push(...renderLifelines(laidOut.sequence));
+    background.push(...renderAnchors(laidOut.sequence));
     const fragmentOf = new Map(
       (board.fragments ?? []).flatMap((f, i) => f.operands.map((o) => [o.id, { f, i }] as const)),
     );

@@ -425,3 +425,54 @@ describe("a sequence board's direction", () => {
     ]);
   });
 });
+
+describe("a question or note about a message", () => {
+  const withQuestion = (about: string, kind = "question") => {
+    const board = sequence();
+    board.nodes.push({ id: "why", kind, label: "Why is the amount authorized twice?", about });
+    return board;
+  };
+
+  test("is valid when it names a message, and cites nothing", () => {
+    const result = parseBoard(withQuestion("m3"));
+    expect(result.ok, JSON.stringify(result.ok ? null : result.error)).toBe(true);
+    if (result.ok) expect(result.value.nodes.at(-1)?.about).toBe("m3");
+    expect(messages(withQuestion("m3", "note"))).toEqual([]);
+  });
+
+  test("names an id that is on the board", () => {
+    expect(messages(withQuestion("m99"))).toEqual([
+      "nodes[5].about: question `why` is about `m99`, which is not on this board; about names the id of a message",
+    ]);
+  });
+
+  test("names a message, not a participant", () => {
+    expect(messages(withQuestion("bank"))).toEqual([
+      "nodes[5].about: question `why` is about `bank`, which is `participant` node `bank`; about names the id of a message",
+    ]);
+  });
+
+  test("is only on a question or a note", () => {
+    const board = sequence();
+    (board.nodes[1] as Record<string, unknown>).about = "m1";
+    expect(messages(board)).toEqual([
+      "nodes[1].about: about is only allowed on `question` and `note` nodes, not on `participant` node `api`",
+    ]);
+  });
+
+  test("is only on a sequence board; a flow board joins with relates", () => {
+    const flow = {
+      schemaVersion: 1,
+      title: "t",
+      question: "q",
+      nodes: [
+        { id: "a", kind: "note", label: "A" },
+        { id: "b", kind: "question", label: "B?", about: "e1" },
+      ],
+      edges: [{ id: "e1", from: "a", to: "a" }],
+    };
+    expect(messages(flow)).toEqual([
+      "nodes[1].about: about is for a question or note on a sequence board; on this board, join question `b` to what it is about with a `relates` edge",
+    ]);
+  });
+});

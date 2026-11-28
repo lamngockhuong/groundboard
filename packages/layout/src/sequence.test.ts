@@ -327,3 +327,79 @@ describe("layoutSequence", () => {
     expect(Math.max(...(out.sequence?.fragments ?? []).map((f) => f.depth))).toBe(4);
   });
 });
+
+describe("questions and notes about a message", () => {
+  const withSide = (...side: Array<Record<string, unknown>>) => {
+    const raw = sequenceBoard();
+    raw.nodes.push(...side);
+    return parse(raw);
+  };
+  const node = (laidOut: LaidOutBoard, id: string) =>
+    laidOut.nodes.find((n) => n.id === id) as LaidOutBoard["nodes"][number];
+  const row = (laidOut: LaidOutBoard, edgeId: string) => {
+    const edge = laidOut.edges.find((e) => e.id === edgeId) as LaidOutBoard["edges"][number];
+    return Math.min(edge.points[0]?.[1] as number, edge.label?.y ?? Number.POSITIVE_INFINITY);
+  };
+
+  test("without about, the column runs from the top in board order, as before", () => {
+    const laidOut = layoutSequence(
+      withSide(
+        { id: "q1", kind: "question", label: "First?" },
+        { id: "q2", kind: "note", label: "Second" },
+      ),
+    );
+    const q1 = node(laidOut, "q1");
+    expect(q1.y).toBe(20);
+    expect(node(laidOut, "q2").y).toBe(q1.y + q1.height + 16);
+    expect(laidOut.sequence && "anchors" in laidOut.sequence).toBe(false);
+  });
+
+  test("a question about a late message sits on its row, joined to it; one without about follows", () => {
+    const laidOut = layoutSequence(
+      withSide(
+        { id: "free", kind: "question", label: "Who retries?" },
+        { id: "late", kind: "question", label: "Why 402?", about: "m7" },
+      ),
+    );
+    const late = node(laidOut, "late");
+    expect(late.y).toBe(row(laidOut, "m7"));
+    const free = node(laidOut, "free");
+    expect(free.y).toBeGreaterThanOrEqual(late.y + late.height + 16);
+    expect(laidOut.height).toBeGreaterThanOrEqual(free.y + free.height);
+    const anchor = laidOut.sequence?.anchors?.[0];
+    expect(anchor).toMatchObject({ nodeId: "late", edgeId: "m7" });
+    const [start, end] = anchor?.points ?? [];
+    const message = laidOut.edges.find((e) => e.id === "m7");
+    expect(start?.[1]).toBe(message?.points[0]?.[1]);
+    expect(start?.[0]).toBeGreaterThan((message?.label?.x ?? 0) + (message?.label?.width ?? 0));
+    expect(end?.[0]).toBe(late.x);
+    expect(end?.[1]).toBeGreaterThanOrEqual(late.y);
+    expect(end?.[1]).toBeLessThanOrEqual(late.y + late.height);
+  });
+
+  test("two questions about one message stack without overlapping", () => {
+    const laidOut = layoutSequence(
+      withSide(
+        { id: "a", kind: "question", label: "Is the amount in cents?", about: "m2" },
+        { id: "b", kind: "note", label: "Times out after 30 s", about: "m2" },
+      ),
+    );
+    const a = node(laidOut, "a");
+    const b = node(laidOut, "b");
+    expect(a.y).toBe(row(laidOut, "m2"));
+    expect(b.y).toBeGreaterThanOrEqual(a.y + a.height + 16);
+    expect(overlaps(a, b)).toBe(false);
+    expect(laidOut.sequence?.anchors?.map((x) => x.nodeId)).toEqual(["a", "b"]);
+  });
+
+  test("follows its message when the message moves", () => {
+    const raw = sequenceBoard();
+    raw.nodes.push({ id: "why", kind: "question", label: "Why?", about: "m2" });
+    const before = layoutSequence(parse(raw));
+    const [m1, m2] = raw.edges.splice(0, 2);
+    raw.edges.splice(0, 0, m2 as (typeof raw.edges)[number], m1 as (typeof raw.edges)[number]);
+    const after = layoutSequence(parse(raw));
+    expect(node(after, "why").y).toBe(row(after, "m2"));
+    expect(node(after, "why").y).toBeLessThan(node(before, "why").y);
+  });
+});

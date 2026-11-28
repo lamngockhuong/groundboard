@@ -559,6 +559,8 @@ export const en = {
   "sequence.fromTo": "From {from} to {to}",
   "sequence.previous": "Previous message",
   "sequence.next": "Next message",
+  "sequence.about": "About message {number}",
+  "sequence.notesAbout": "About this message",
   "sequence.guard": "Condition:",
   "sequence.badge": "Sequence diagram",
   "sequenceEdit.category": "Category",
@@ -605,4 +607,7 @@ export const en = {
     "Moving it down removes the frame {fragments}; the messages it held become manual.",
   "sequenceEdit.removeMessageConfirm":
     "Removing this message also removes the frame {fragments}, and the messages it held become manual. Remove it?",
+  "sequenceEdit.about": "About message",
+  "sequenceEdit.aboutNone": "Not about a message",
+  "sequenceEdit.removeMessageUnanchors": "{notes} will no longer be about any message. Remove it?",
 } as const;

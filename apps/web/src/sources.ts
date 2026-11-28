@@ -95,6 +95,12 @@ export interface NodeCitations {
   /** For a message: the messages before and after it, to step through them in order. */
   previousId?: string;
   nextId?: string;
+  /** For a question or a note of a sequence board: the message it is about, its number and text. */
+  about?: string;
+  aboutNumber?: number;
+  aboutLabel?: string;
+  /** For a message: the questions and notes about it, in board order. */
+  notesAbout?: Array<{ nodeId: string; kind: string; label: string }>;
   /** Set for an operand of a fragment: its id, its fragment's kind and id, and its guard. */
   operandId?: string;
   fragmentId?: string;
@@ -257,6 +263,7 @@ export function nodeCitations(element: ElementLike): NodeCitations | null {
   const common = {
     kind: typeof data.kind === "string" ? data.kind : "",
     ...text(data, "detail"),
+    ...text(data, "about"),
     ...text(data, "ref"),
     ...text(data, "toRef"),
     ...text(data, "role"),
@@ -422,7 +429,42 @@ function withLabels(
     ...(fromLabel !== undefined ? { fromLabel } : {}),
     ...(toLabel !== undefined ? { toLabel } : {}),
     ...(citations.kind === "message" ? messageNeighbours(elements, citations.edgeId) : {}),
+    ...(citations.kind === "message" && citations.edgeId !== undefined
+      ? notesAbout(elements, labels, citations.edgeId)
+      : {}),
+    ...(citations.about !== undefined && citations.edgeId === undefined
+      ? aboutMessage(elements, citations.about)
+      : {}),
   };
+}
+
+/** The number and text of the message a question or a note is about, when it is drawn. */
+function aboutMessage(
+  elements: readonly ElementLike[],
+  edgeId: string,
+): Pick<NodeCitations, "aboutNumber" | "aboutLabel"> {
+  const message = sequenceMessages(elements).find((m) => m.edgeId === edgeId);
+  if (message === undefined) return {};
+  const label = tidy(edgeLabelText(elements, edgeId));
+  return { aboutNumber: message.number, ...(label !== undefined ? { aboutLabel: label } : {}) };
+}
+
+/** The questions and notes drawn about a message, in scene order. */
+function notesAbout(
+  elements: readonly ElementLike[],
+  labels: ReadonlyMap<string, string>,
+  edgeId: string,
+): Pick<NodeCitations, "notesAbout"> {
+  const out: NonNullable<NodeCitations["notesAbout"]> = [];
+  for (const element of elements) {
+    if (element.isDeleted || !element.id.startsWith("node/")) continue;
+    const data = element.customData?.groundboard;
+    if (!isRecord(data) || data.about !== edgeId || typeof data.nodeId !== "string") continue;
+    if (element.id !== `node/${data.nodeId}` || typeof data.kind !== "string") continue;
+    const label = nodeLabel(elements, labels, data.nodeId) ?? data.nodeId;
+    out.push({ nodeId: data.nodeId, kind: data.kind, label });
+  }
+  return out.length > 0 ? { notesAbout: out } : {};
 }
 
 /**

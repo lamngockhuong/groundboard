@@ -441,6 +441,11 @@ export const NodeSchema = z.object({
   /** `participant` only, required: what the participant is. */
   category: z.enum(PARTICIPANT_CATEGORIES).optional(),
   /**
+   * `question` and `note` on a sequence board only: the id of the message it is about. It is
+   * drawn beside that message's row and joined to it. Not a claim, so it cites nothing.
+   */
+  about: id.optional(),
+  /**
    * Added or worded by a person in the viewer, not checked against sources: always counted as
    * unresolved, and drawn so. A claim that is `manual` may cite nothing.
    */

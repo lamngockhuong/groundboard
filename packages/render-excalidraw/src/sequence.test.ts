@@ -156,3 +156,23 @@ describe("a sequence board's scene", () => {
     expect(JSON.stringify(await render(raw))).toBe(JSON.stringify(scene));
   });
 });
+
+describe("a question about a message", () => {
+  test("is joined to it by a locked dashed line that is not an edge, and carries about", async () => {
+    const raw = sequenceBoard();
+    raw.nodes.push({ id: "why", kind: "question", label: "Why 402?", about: "m7" });
+    const scene = await render(raw);
+    const byId = new Map(scene.elements.map((e) => [e.id, e]));
+    const line = byId.get("anchor/why");
+    expect(line?.type).toBe("line");
+    expect(line?.locked).toBe(true);
+    expect(line?.strokeStyle).toBe("dashed");
+    expect(data(line)).toEqual({ anchorOf: "why", about: "m7" });
+    expect(data(byId.get("node/why"))).toMatchObject({ nodeId: "why", about: "m7" });
+  });
+
+  test("a board with no about draws no line", async () => {
+    const scene = await render();
+    expect(scene.elements.some((e) => e.id.startsWith("anchor/"))).toBe(false);
+  });
+});

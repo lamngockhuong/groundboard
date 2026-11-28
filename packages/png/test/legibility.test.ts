@@ -204,6 +204,7 @@ function subjectOf(el: El, byId: Map<string, El>): string {
   if (prefix === "row-tag") return `${String(gb.kind)} tag`;
   if (el.id.endsWith("/backdrop")) return "label backdrop";
   if (prefix === "lifeline") return "lifeline";
+  if (prefix === "anchor") return "line to a message";
   if (prefix === "fragment" || prefix === "fragment-label") return "fragment frame";
   if (prefix === "fragment-tag") return "fragment tag";
   if (prefix === "operand-guard") return "operand guard";
@@ -437,7 +438,10 @@ beforeAll(async () => {
   }));
   inputs.push({ name: "coverage board", input: coverageBoard });
   inputs.push({ name: "data coverage board", input: dataCoverageBoard });
-  inputs.push({ name: "sequence coverage board", input: sequenceBoard() });
+  const sequenceInput = sequenceBoard();
+  // A question about a message, so the line that joins them is measured too.
+  sequenceInput.nodes.push({ id: "why", kind: "question", label: "Why 402?", about: "m7" });
+  inputs.push({ name: "sequence coverage board", input: sequenceInput });
   boards = [];
   for (const { name, input, root } of inputs) {
     const result = await renderBoard(input, {

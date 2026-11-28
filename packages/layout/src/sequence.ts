@@ -16,6 +16,7 @@ import {
   shapeSize,
 } from "./text.ts";
 import type {
+  LaidOutAnchor,
   LaidOutBoard,
   LaidOutEdge,
   LaidOutNode,
@@ -74,6 +75,10 @@ const BOTTOM_GAP = 24;
 /** Between the diagram and the column of questions and notes, and between two of them. */
 const SIDE_GAP = 40;
 const SIDE_SPACING = 16;
+/** Between the end of a message (its label or its arrow) and the line to a node about it. */
+const ANCHOR_GAP = 8;
+/** How far inside a node's top and bottom the line to it may end. */
+const ANCHOR_INSET = 6;
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
@@ -472,7 +477,9 @@ export function layoutSequence(board: Board): LaidOutBoard {
     y2: round(bottom),
   }));
 
-  // Questions and notes: a column right of the diagram, in board order.
+  // Questions and notes: a column right of the diagram. Those about a message come first, in
+  // message order, each beside its message's row or under the one before; the rest follow in
+  // board order. Without any `about`, that is board order from the top.
   let right = Math.max(
     0,
     ...nodes.map((n) => n.x + n.width),
@@ -480,20 +487,47 @@ export function layoutSequence(board: Board): LaidOutBoard {
     ...placedEdges.map((e) => (e.label ? e.label.x + e.label.width : 0)),
     ...placedEdges.flatMap((e) => e.points.map(([px]) => px)),
   );
-  let sideY = PAD;
   const sideX = right + SIDE_GAP;
-  for (const node of board.nodes) {
-    if (node.kind === "participant") continue;
+  const rowOf = new Map(placedEdges.map((e, k) => [e.id, k]));
+  const side = board.nodes.filter((n) => n.kind !== "participant");
+  const anchored = side
+    .filter((n) => n.about !== undefined && rowOf.has(n.about))
+    .sort((a, b) => (rowOf.get(a.about as string) ?? 0) - (rowOf.get(b.about as string) ?? 0));
+  const unanchored = side.filter((n) => !anchored.includes(n));
+  const anchors: LaidOutAnchor[] = [];
+  let sideY = PAD;
+  let first = true;
+  for (const node of [...anchored, ...unanchored]) {
     const shape = NODE_SHAPES[node.kind];
     const text = nodeText(node);
     const textSize = measureText(text, FONT_SIZE);
     const size = shapeSize(shape, textSize);
+    const message = node.about === undefined ? undefined : placedEdges[rowOf.get(node.about) ?? -1];
+    let y = first ? sideY : sideY + SIDE_SPACING;
+    if (message !== undefined) {
+      const lineY = (message.points[0] as Point)[1];
+      const rowTop = Math.min(lineY, message.label?.y ?? lineY);
+      y = first ? Math.max(PAD, rowTop) : Math.max(rowTop, y);
+      const end = Math.max(
+        message.label ? message.label.x + message.label.width : 0,
+        ...message.points.map(([px]) => px),
+      );
+      const toY = Math.min(Math.max(lineY, y + ANCHOR_INSET), y + size.height - ANCHOR_INSET);
+      anchors.push({
+        nodeId: node.id,
+        edgeId: message.id,
+        points: [
+          [round(end + ANCHOR_GAP), round(lineY)],
+          [round(sideX), round(toY)],
+        ],
+      });
+    }
     nodes.push({
       id: node.id,
       kind: node.kind,
       shape,
       x: round(sideX),
-      y: round(sideY),
+      y: round(y),
       width: size.width,
       height: size.height,
       text,
@@ -501,9 +535,11 @@ export function layoutSequence(board: Board): LaidOutBoard {
       textWidth: textSize.width,
       textHeight: textSize.height,
     });
-    sideY += size.height + SIDE_SPACING;
+    sideY = y + size.height;
+    first = false;
     right = Math.max(right, sideX + size.width);
   }
+  if (!first) sideY += SIDE_SPACING;
 
   return {
     direction: "down",
@@ -512,6 +548,10 @@ export function layoutSequence(board: Board): LaidOutBoard {
     nodes,
     groups: [],
     edges: placedEdges,
-    sequence: { lifelines, fragments: placedFragments },
+    sequence: {
+      lifelines,
+      fragments: placedFragments,
+      ...(anchors.length > 0 ? { anchors } : {}),
+    },
   };
 }

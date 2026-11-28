@@ -546,6 +546,8 @@ export const vi: Messages = {
   "sequence.fromTo": "Từ {from} tới {to}",
   "sequence.previous": "Message trước",
   "sequence.next": "Message sau",
+  "sequence.about": "Về message {number}",
+  "sequence.notesAbout": "Câu hỏi và ghi chú về message này",
   "sequence.guard": "Điều kiện:",
   "sequence.badge": "Sequence diagram",
   "sequenceEdit.category": "Phân loại",
@@ -592,4 +594,7 @@ export const vi: Messages = {
     "Dời xuống sẽ xoá khung {fragments}; các message trong khung thành manual.",
   "sequenceEdit.removeMessageConfirm":
     "Xoá message này cũng xoá khung {fragments}, các message trong khung thành manual. Vẫn xoá?",
+  "sequenceEdit.about": "Về message",
+  "sequenceEdit.aboutNone": "Không gắn với message nào",
+  "sequenceEdit.removeMessageUnanchors": "{notes} sẽ không còn gắn với message nào. Vẫn xoá?",
 };

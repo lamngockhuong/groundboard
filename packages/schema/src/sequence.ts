@@ -159,6 +159,14 @@ export function checkSequence({
   for (const node of board.nodes) if (!byId.has(node.id)) byId.set(node.id, node);
 
   if (!sequence) {
+    board.nodes.forEach((node, i) => {
+      if (node.about !== undefined && (node.kind === "question" || node.kind === "note")) {
+        add(
+          ["nodes", i, "about"],
+          `about is for a question or note on a sequence board; on this board, join ${node.kind} \`${node.id}\` to what it is about with a \`relates\` edge`,
+        );
+      }
+    });
     board.edges.forEach((edge, i) => {
       if (edge.kind === "message") {
         add(
@@ -196,6 +204,25 @@ export function checkSequence({
   if (board.groups.length > 0) {
     add(["groups"], "a sequence board has no groups; frame its messages with fragments instead");
   }
+
+  // A question or a note names the message it is about.
+  const edgeById = new Map(board.edges.map((e) => [e.id, e]));
+  board.nodes.forEach((node, i) => {
+    if (node.about === undefined || (node.kind !== "question" && node.kind !== "note")) return;
+    const target = byId.get(node.about);
+    const edge = edgeById.get(node.about);
+    if (edge?.kind === "message") return;
+    const what =
+      target !== undefined
+        ? `is \`${target.kind}\` node \`${target.id}\``
+        : edge !== undefined
+          ? `is a \`${edge.kind}\` edge`
+          : "is not on this board";
+    add(
+      ["nodes", i, "about"],
+      `${node.kind} \`${node.id}\` is about \`${node.about}\`, which ${what}; about names the id of a message`,
+    );
+  });
 
   // Participants: a category, and a source for anything but a person.
   board.nodes.forEach((node, i) => {
