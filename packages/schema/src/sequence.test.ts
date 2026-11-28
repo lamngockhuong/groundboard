@@ -415,3 +415,13 @@ describe("pruneFragments", () => {
     expect(pruneFragments(board)).toEqual({ board, removed: [], lifted: [] });
   });
 });
+
+describe("a sequence board's direction", () => {
+  test("is ignored, with a warning", () => {
+    const result = parseBoard({ ...sequence(), direction: "down" });
+    if (!result.ok) throw new Error(JSON.stringify(result.error));
+    expect(lintBoardText(result.value)).toEqual([
+      expect.stringMatching(/^direction is ignored on a sequence board/),
+    ]);
+  });
+});

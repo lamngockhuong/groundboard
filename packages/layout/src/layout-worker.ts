@@ -12,7 +12,7 @@ parentPort?.once(
   }) => {
     try {
       const value = await layoutBoard(message.board, {
-        direction: message.direction ?? "right",
+        ...(message.direction ? { direction: message.direction } : {}),
         ...(message.references ? { references: message.references } : {}),
       });
       parentPort?.postMessage({ ok: true, value });

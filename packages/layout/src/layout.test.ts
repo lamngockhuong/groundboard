@@ -513,3 +513,38 @@ describe("overview screens", () => {
     expect(report?.groupId).toBe("admin-reports");
   });
 });
+
+describe("a board's own direction", () => {
+  const chain = (direction?: "right" | "down"): Parameters<typeof layoutBoard>[0] => ({
+    schemaVersion: 1,
+    title: "t",
+    question: "q",
+    ...(direction ? { direction } : {}),
+    groups: [],
+    nodes: ["a", "b", "c"].map((id) => ({ id, kind: "note" as const, label: id, sourceIds: [] })),
+    edges: [
+      { id: "ab", from: "a", to: "b", kind: "flow" as const, sourceIds: [] },
+      { id: "bc", from: "b", to: "c", kind: "flow" as const, sourceIds: [] },
+    ],
+    sources: [],
+  });
+
+  test("is used when the caller gives none", async () => {
+    expect((await layoutBoard(chain("down"))).direction).toBe("down");
+    expect(await layoutBoard(chain("down"))).toEqual(
+      await layoutBoard(chain(), { direction: "down" }),
+    );
+  });
+
+  test("gives way to the caller's", async () => {
+    expect((await layoutBoard(chain("down"), { direction: "right" })).direction).toBe("right");
+  });
+
+  test("defaults to right", async () => {
+    expect((await layoutBoard(chain())).direction).toBe("right");
+  });
+
+  test("is used in a worker too", async () => {
+    expect((await layoutInWorker(chain("down"), { timeoutMs: 20_000 })).direction).toBe("down");
+  });
+});

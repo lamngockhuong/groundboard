@@ -26,7 +26,7 @@ export async function renderBoardLocally(
   if (!parsed.ok) return { status: "invalid", issues: parsed.error, warnings: [] };
   const board = parsed.value;
   try {
-    let laidOut = await layoutBoard(board, { direction: "right" });
+    let laidOut = await layoutBoard(board);
     const warnings = [...lintUnknownFields(input), ...lintBoardText(board)];
     let notes: PlacedNote[] = [];
     if (overlayInput !== undefined && overlayInput !== null) {

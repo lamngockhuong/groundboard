@@ -113,3 +113,87 @@ describe("validateBoard", () => {
     expect(result.ok).toBe(true);
   });
 });
+
+/**
+ * A handler that checks six things one after another, each check turning away with an error:
+ * a long chain that lays out much wider than tall when it runs right.
+ */
+function checkChain(direction?: "right" | "down"): Record<string, unknown> {
+  const nodes: Array<Record<string, unknown>> = [
+    { id: "start", kind: "step", label: "Cancel the application", sourceIds: ["s"] },
+  ];
+  const edges: Array<Record<string, unknown>> = [];
+  let previous = "start";
+  for (let i = 1; i <= 6; i++) {
+    nodes.push({
+      id: `d${i}`,
+      kind: "decision",
+      label: `Does the application pass check ${i} before it can be cancelled?`,
+      sourceIds: ["s"],
+    });
+    nodes.push({
+      id: `f${i}`,
+      kind: "fact",
+      label: `400 CHECK_${i}_FAILED: the application cannot be cancelled`,
+      sourceIds: ["s"],
+    });
+    edges.push({ id: `e${i}`, from: previous, to: `d${i}` });
+    edges.push({ id: `x${i}`, from: `d${i}`, to: `f${i}`, label: "no" });
+    previous = `d${i}`;
+  }
+  nodes.push({ id: "done", kind: "state", label: "Cancelled", sourceIds: ["s"] });
+  edges.push({ id: "e-done", from: previous, to: "done", label: "yes" });
+  return {
+    schemaVersion: 1,
+    title: "Cancel",
+    question: "What does cancelling check?",
+    ...(direction ? { direction } : {}),
+    nodes,
+    edges,
+    sources: [{ id: "s", path: "src/cancel.ts", line: 1, quote: "if (!application) throw" }],
+  };
+}
+
+const WIDE =
+  /lays out \d+×\d+ px; a long chain reads better top to bottom: set "direction": "down"/;
+
+describe("a board's own direction", () => {
+  test("a long chain with no direction gets a warning that suggests down", async () => {
+    const result = await renderBoard(checkChain());
+    expect(result.ok, JSON.stringify(result.issues)).toBe(true);
+    expect(result.warnings).toContainEqual(expect.stringMatching(WIDE));
+  });
+
+  test("the same chain set to down lays out top to bottom, narrower, with no warning", async () => {
+    const right = await renderBoard(checkChain());
+    const down = await renderBoard(checkChain("down"));
+    expect(down.warnings.some((w) => WIDE.test(w))).toBe(false);
+    const width = (r: typeof right) =>
+      (r.scene?.elements ?? []).reduce((max, e) => Math.max(max, e.x + e.width), 0);
+    expect(width(down)).toBeLessThan(width(right));
+    expect(width(down)).toBeLessThan(3000);
+  });
+
+  test("a direction given when rendering wins over the board's, and silences the warning", async () => {
+    const forced = await renderBoard(checkChain("down"), { direction: "right" });
+    const right = await renderBoard(checkChain());
+    expect(JSON.stringify(forced.scene?.elements)).toBe(JSON.stringify(right.scene?.elements));
+    expect(forced.warnings.some((w) => WIDE.test(w))).toBe(false);
+  });
+
+  test("an overview board with screens is wide by design and never warned", async () => {
+    const board = checkChain() as { nodes: Array<Record<string, unknown>> };
+    board.nodes[0] = {
+      id: "start",
+      kind: "screen",
+      label: "Cancel",
+      ref: "web:cancel",
+      platform: "web",
+      layoutFrom: "code",
+      sourceIds: ["s"],
+    };
+    const result = await renderBoard(board);
+    expect(result.ok, JSON.stringify(result.issues)).toBe(true);
+    expect(result.warnings.some((w) => WIDE.test(w))).toBe(false);
+  });
+});

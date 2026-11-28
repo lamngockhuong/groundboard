@@ -2,6 +2,7 @@ import type { Board } from "./board.ts";
 import { endpointSlug, matchesEndpointSlug } from "./endpoint.ts";
 import { lintFigmaSources } from "./figma.ts";
 import type { Overlay } from "./overlay.ts";
+import { isSequenceBoard } from "./sequence.ts";
 
 /** A test that a text contains one kind of sensitive data: a regular expression or a function. */
 type Matcher = { test(text: string): boolean };
@@ -250,6 +251,11 @@ export function lintBoardText(board: Board): string[] {
   });
   warnings.push(...lintFigmaSources(board));
   warnings.push(...lintDuplicateEdges(board));
+  if (board.direction !== undefined && isSequenceBoard(board)) {
+    warnings.push(
+      "direction is ignored on a sequence board: its participants are columns and its messages rows",
+    );
+  }
   return warnings;
 }
 

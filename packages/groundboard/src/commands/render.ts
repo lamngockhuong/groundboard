@@ -13,7 +13,7 @@ Validate a board, lay it out and write an .excalidraw scene.
 
 Options:
   -o, --output <file>        Output file; "-" for stdout (default: <board>.excalidraw)
-      --direction <dir>      right (default) or down
+      --direction <dir>      right or down; overrides the board's own "direction" (default right)
       --check-sources <root> Check every cited quote against the files under <root>
       --references           Draw the cached Figma image of each frame beside it, read from
                              ${FIGMA_CACHE_DIR}/ next to the board (.groundboard/${FIGMA_CACHE_DIR}/
@@ -33,8 +33,9 @@ export function defaultOutput(input: string): string {
   return `${input}.excalidraw`;
 }
 
-export function parseDirection(value: string | undefined): "right" | "down" {
-  if (value === undefined || value === "right" || value === "down") return value ?? "right";
+/** The direction given on the command line; undefined leaves it to the board. */
+export function parseDirection(value: string | undefined): "right" | "down" | undefined {
+  if (value === undefined || value === "right" || value === "down") return value;
   throw new CliError(
     EXIT.usage,
     `--direction must be "right" or "down", not ${JSON.stringify(value)}`,
@@ -68,7 +69,7 @@ export async function renderCommand(args: string[], io: CliIO): Promise<number> 
     board,
     input,
     {
-      direction,
+      ...(direction ? { direction } : {}),
       overlay: values.overlay ?? true,
       references: values.references ?? false,
       ...(values["check-sources"] !== undefined ? { checkSources: values["check-sources"] } : {}),
@@ -95,7 +96,8 @@ export async function renderCommand(args: string[], io: CliIO): Promise<number> 
 }
 
 export interface SceneOptions {
-  direction: "right" | "down";
+  /** Overrides the board's own `direction`. */
+  direction?: "right" | "down";
   /** Apply `<board>.overlay.json` beside a `<board>.board.json`. */
   overlay: boolean;
   references: boolean;
@@ -123,7 +125,7 @@ export async function sceneFromBoard(
       : undefined;
   if (overlay?.status === "invalid") io.stderr(`warning: ${overlay.warning}\n`);
   const result = await renderBoard(board, {
-    direction: options.direction,
+    ...(options.direction ? { direction: options.direction } : {}),
     ...(overlay?.status === "ok" ? { overlay: overlay.overlay } : {}),
     ...(options.checkSources !== undefined
       ? { checkSourcesRoot: path.resolve(io.cwd, options.checkSources) }

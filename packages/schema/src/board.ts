@@ -107,6 +107,13 @@ export const INTERACTIVE_ROLES = ["button", "link", "input", "checkbox"] as cons
 export const LAYOUT_ORIGINS = ["figma", "screenshot", "mockup", "doc", "code"] as const;
 export const DIRECTIONS = ["row", "column"] as const;
 
+/**
+ * Which way a board's layout runs: `right` (the default) or `down`, for a long chain such as a
+ * handler that checks one thing after another. A sequence board lays itself out and ignores it.
+ */
+export const BOARD_DIRECTIONS = ["right", "down"] as const;
+export type BoardDirection = (typeof BOARD_DIRECTIONS)[number];
+
 export type ElementRole = (typeof ELEMENT_ROLES)[number];
 export type LayoutOrigin = (typeof LAYOUT_ORIGINS)[number];
 
@@ -541,6 +548,11 @@ export const BoardShape = z.object({
   generatedAt: z.iso.datetime({ offset: true }).optional(),
   /** Groups the board with others in the viewer's sidebar; unique, at most 10. */
   tags: BoardTagsSchema.optional(),
+  /**
+   * Which way the layout runs when the caller does not say: `right` when omitted. A direction
+   * given when rendering (`--direction`, MCP `direction`) wins over it.
+   */
+  direction: z.enum(BOARD_DIRECTIONS).optional(),
   groups: z.array(GroupSchema).max(LIMITS.groups).default([]),
   nodes: z.array(NodeSchema).min(1).max(LIMITS.nodes),
   edges: z.array(EdgeSchema).max(LIMITS.edges).default([]),

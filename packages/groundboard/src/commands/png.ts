@@ -33,7 +33,7 @@ Options:
       --min-text <px>     Smallest readable text height (default ${PNG_DEFAULTS.minText}). When fitting the board
                           into --max-edge would draw text smaller, the board is drawn at scale 1
                           or more and cut into tiles <output>-r<row>c<col>.png instead
-      --direction <dir>   right (default) or down, for a board
+      --direction <dir>   right or down, for a board; overrides the board's own "direction"
       --check-sources <root>
                           Check every cited quote against the files under <root>, as "render"
                           does; the image then says its sources were checked. A board only
@@ -182,7 +182,7 @@ export async function pngCommand(
         json,
         input,
         {
-          direction,
+          ...(direction ? { direction } : {}),
           overlay: values.overlay ?? true,
           references: values.references ?? false,
           ...(checkSources !== undefined ? { checkSources } : {}),

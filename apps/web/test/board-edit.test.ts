@@ -51,6 +51,12 @@ describe("setNodeText", () => {
     expect(emptied.ok && "detail" in (node(emptied.board, "n-ready") ?? {})).toBe(false);
   });
 
+  it("keeps the board's own direction", () => {
+    const board = { ...read("checkout-flow.board.json"), direction: "down" };
+    const result = setNodeText(board, "n-ready", "label", "Ready to pay");
+    expect(result.ok && result.board.direction).toBe("down");
+  });
+
   it("refuses an empty label", () => {
     const result = setNodeText(read("checkout-flow.board.json"), "n-ready", "label", " ");
     expect(result.ok).toBe(false);
