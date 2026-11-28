@@ -55,6 +55,19 @@ describe("selectedCitations", () => {
   });
 });
 
+describe("an edge's detail", () => {
+  it("shows an arrow that carries only a detail, with that detail", () => {
+    const arrow = {
+      id: "edge/m4",
+      customData: {
+        groundboard: { edgeId: "m4", kind: "message", detail: "404 BUSINESS_OFFICE_NOT_FOUND" },
+      },
+    };
+    const [result] = selectedCitations([arrow], { "edge/m4": true });
+    expect(result).toMatchObject({ edgeId: "m4", detail: "404 BUSINESS_OFFICE_NOT_FOUND" });
+  });
+});
+
 describe("formatLocation", () => {
   it("formats single lines and ranges", () => {
     expect(formatLocation({ id: "a", path: "a.ts", line: 3 })).toBe("a.ts:3");

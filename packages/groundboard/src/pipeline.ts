@@ -16,6 +16,7 @@ import {
   type Issue,
   lintBoardText,
   lintOverlayText,
+  lintUnknownFields,
   parseBoard,
   parseOverlay,
 } from "@groundboard/schema";
@@ -87,10 +88,13 @@ export async function validateBoard(
   input: unknown,
   options: Pick<RenderBoardOptions, "checkSourcesRoot"> = {},
 ): Promise<ValidateResult> {
+  const fieldWarnings = lintUnknownFields(input);
   const parsed = parseBoard(input);
-  if (!parsed.ok) return { ok: false, issues: parsed.error, warnings: [], sourcesChecked: null };
+  if (!parsed.ok) {
+    return { ok: false, issues: parsed.error, warnings: fieldWarnings, sourcesChecked: null };
+  }
   const board = parsed.value;
-  const textWarnings = lintBoardText(board);
+  const textWarnings = [...fieldWarnings, ...lintBoardText(board)];
   if (options.checkSourcesRoot === undefined) {
     return {
       ok: true,

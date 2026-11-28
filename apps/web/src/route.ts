@@ -1,3 +1,4 @@
+import { LIMITS } from "@groundboard/schema";
 import { isStaticMode } from "./mode.ts";
 
 /**
@@ -10,7 +11,7 @@ import { isStaticMode } from "./mode.ts";
 /** Same rule as the server's board slug: no dots, so never `..` or `.env`. */
 export const SLUG_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/;
 /** Same rule as a board id in the schema. */
-export const NODE_ID_PATTERN = /^[A-Za-z0-9_.:-]{1,64}$/;
+export const NODE_ID_PATTERN = new RegExp(`^[A-Za-z0-9_.:-]{1,${LIMITS.id}}$`);
 /** A slug that survives an Artifact's shared link as `#<slug>`. */
 const SHORT_SLUG = /^[A-Za-z0-9-]+$/;
 

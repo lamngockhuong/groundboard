@@ -241,7 +241,7 @@ const text = (data: Record<string, unknown>, key: string) =>
 
 /**
  * Reads `customData.groundboard` of a node, chip or arrow element. An arrow counts only when it
- * cites sources or points at another board; null for any other element.
+ * cites sources, points at another board or carries a detail; null for any other element.
  */
 export function nodeCitations(element: ElementLike): NodeCitations | null {
   const data = element.customData?.groundboard;
@@ -287,7 +287,10 @@ export function nodeCitations(element: ElementLike): NodeCitations | null {
   }
   if (
     typeof data.edgeId === "string" &&
-    (sources.length > 0 || typeof data.toRef === "string" || data.manual === true)
+    (sources.length > 0 ||
+      typeof data.toRef === "string" ||
+      typeof data.detail === "string" ||
+      data.manual === true)
   ) {
     return { nodeId: data.edgeId, edgeId: data.edgeId, ...common };
   }

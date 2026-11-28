@@ -24,7 +24,7 @@ which only by the specification.
 | \`sources\` | no | One of five kinds; see "Sources". A source without \`kind\` is a code source. |
 | \`fragments\` | no | A sequence board's combined fragments (\`alt\`, \`opt\`, \`loop\`, \`par\`, \`break\`); see "Sequence diagrams". |
 
-Ids use letters, digits, \`_\`, \`.\`, \`:\` and \`-\`, at most 64 characters, unique within their list.
+Ids use letters, digits, \`_\`, \`.\`, \`:\` and \`-\`, at most 128 characters, unique within their list.
 
 ## Node kinds
 

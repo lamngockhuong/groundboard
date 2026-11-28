@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 import { formatRoute, parseRoute } from "../src/route.ts";
 
 describe("parseRoute", () => {
+  it("reads a node id as long as a board id may be", () => {
+    const node = "n".repeat(128);
+    expect(parseRoute(`#/board/ok?node=${node}`)).toEqual({ view: "board", slug: "ok", node });
+  });
+
   it("reads a board and an optional node", () => {
     expect(parseRoute("#/board/web--checkout")).toEqual({ view: "board", slug: "web--checkout" });
     expect(parseRoute("#/board/web--checkout?node=pay")).toEqual({
@@ -25,7 +30,7 @@ describe("parseRoute", () => {
     "#/board/ok?node=",
     "#/board/ok?node=a%20b",
     "#/board/ok?node=<script>",
-    `#/board/ok?node=${"n".repeat(65)}`,
+    `#/board/ok?node=${"n".repeat(129)}`,
     "#/board/ok?node=a&node=b",
     "#/board/ok?other=1",
   ])("falls back to the list for %s", (hash) => {

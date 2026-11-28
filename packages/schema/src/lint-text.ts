@@ -163,7 +163,7 @@ function decodedUrlText(value: string): string {
 /**
  * Warnings (not errors) for text that looks like an email, a phone number, a card number, an
  * absolute local path or a secret (a private key, a vendor token, a JWT, a URL with a password,
- * a password assigned in code): in node labels, details, actions and `unresolved`, edge labels, source
+ * a password assigned in code): in node labels, details, actions and `unresolved`, edge labels and details, source
  * quotes, link titles and URLs, and mockup labels. Also warns when a code source cites a
  * document, which would count a requirement as code, and when an element cites a layer of
  * another Figma file than its screen's frame, and when an edge repeats an earlier one.
@@ -214,6 +214,7 @@ export function lintBoardText(board: Board): string[] {
   warnings.push(...lintEndpointRefs(board));
   board.edges.forEach((edge, i) => {
     check(`edges[${i}].label`, edge.label);
+    check(`edges[${i}].detail`, edge.detail);
   });
   board.sources.forEach((source, i) => {
     const at = `sources[${i}]`;
@@ -256,11 +257,34 @@ export function lintBoardText(board: Board): string[] {
  * Warnings for edges that repeat an earlier edge: the same `from`, the same `to` or `toRef`, the
  * same kind and the same label. They draw as parallel arrows that say nothing more than one
  * arrow would; one edge whose `sourceIds` lists every call says the same.
+ *
+ * Messages of a sequence board are rows, never parallel arrows, and the same call sent again
+ * later, or in another operand, is a second call. A message is reported only when the message
+ * just before it is the same: same `from`, `to`, label, `messageType` and `operandId`.
  */
 export function lintDuplicateEdges(board: Pick<Board, "edges">): string[] {
   const warnings: string[] = [];
   const first = new Map<string, number>();
+  let previous: { index: number; key: string } | undefined;
   board.edges.forEach((edge, i) => {
+    if (edge.kind === "message") {
+      const key = JSON.stringify([
+        edge.from,
+        edge.to ?? null,
+        edge.toRef ?? null,
+        edge.label ?? "",
+        edge.messageType ?? "sync",
+        edge.operandId ?? null,
+      ]);
+      if (previous !== undefined && previous.key === key) {
+        const same = board.edges[previous.index] as (typeof board.edges)[number];
+        warnings.push(
+          `edges[${i}] (\`${edge.id}\`) repeats edges[${previous.index}] (\`${same.id}\`): the same message sent twice in a row in the same operand; remove one, or say in its label what differs`,
+        );
+      }
+      previous = { index: i, key };
+      return;
+    }
     const target = edge.to !== undefined ? `to ${edge.to}` : `toRef ${edge.toRef}`;
     const key = JSON.stringify([edge.from, target, edge.kind, edge.label ?? ""]);
     const earlier = first.get(key);

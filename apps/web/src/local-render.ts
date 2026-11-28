@@ -1,7 +1,13 @@
 import { layoutBoard } from "@groundboard/layout/layout";
 import { applyOverlay, type PlacedNote } from "@groundboard/layout/overlay";
 import { renderExcalidraw } from "@groundboard/render-excalidraw";
-import { lintBoardText, lintOverlayText, parseBoard, parseOverlay } from "@groundboard/schema";
+import {
+  lintBoardText,
+  lintOverlayText,
+  lintUnknownFields,
+  parseBoard,
+  parseOverlay,
+} from "@groundboard/schema";
 
 /**
  * The server's render pipeline, run in the browser: validate → layout → render. There are no
@@ -21,7 +27,7 @@ export async function renderBoardLocally(
   const board = parsed.value;
   try {
     let laidOut = await layoutBoard(board, { direction: "right" });
-    const warnings = lintBoardText(board);
+    const warnings = [...lintUnknownFields(input), ...lintBoardText(board)];
     let notes: PlacedNote[] = [];
     if (overlayInput !== undefined && overlayInput !== null) {
       // The same rule as the server's: an overlay that fails its schema is left out, with a warning.

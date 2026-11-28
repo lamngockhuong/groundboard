@@ -12,5 +12,6 @@ export * from "./ref.ts";
 export * from "./sequence.ts";
 export * from "./states.ts";
 export * from "./table.ts";
+export * from "./unknown-fields.ts";
 export * from "./validate.ts";
 export * from "./wireframe-size.ts";

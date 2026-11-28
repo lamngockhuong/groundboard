@@ -66,6 +66,18 @@ describe("parseOverlay", () => {
   });
 });
 
+describe("overlay keys", () => {
+  it("accepts a moved node whose id is 100 characters long", () => {
+    const id = `ep-${"a".repeat(97)}`;
+    const parsed = parseOverlay({
+      schemaVersion: 1,
+      nodes: { [id]: { dx: 1, dy: 2 } },
+      notes: [note({ anchor: { nodeId: id, dx: 0, dy: 0 } })],
+    });
+    expect(parsed.ok).toBe(true);
+  });
+});
+
 describe("lintOverlayText", () => {
   it("warns about personal data, local paths and secrets in note text", () => {
     const overlay = {

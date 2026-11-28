@@ -457,6 +457,11 @@ export const EdgeSchema = z.object({
   toRef: atlasRef.optional(),
   kind: z.enum(EDGE_KINDS).default("flow"),
   label: longText.optional(),
+  /**
+   * What the label leaves out, shown when the edge is selected and never drawn: the error code
+   * a reply carries, the body it returns, why a transition happens.
+   */
+  detail: longText.optional(),
   sourceIds: z.array(id).max(LIMITS.sourceIdsPerNode).default([]),
   /** `references` only: the column of `from` that holds the key, and the column of `to` it names. */
   fromColumn: z.string().min(1).max(64).optional(),

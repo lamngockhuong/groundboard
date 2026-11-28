@@ -399,6 +399,7 @@ export function renderExcalidraw(
       // The control a navigation starts from, so the viewer can name it.
       ...(kind === "navigates" && boardEdge !== undefined ? { from: boardEdge.from } : {}),
       ...(toRef !== undefined ? { toRef } : {}),
+      ...(boardEdge?.detail !== undefined ? { detail: boardEdge.detail } : {}),
       ...(cited.length > 0 ? { sources: cited.map(toData) } : {}),
       ...groundingField("edge", edgeId, boardEdge?.priorSourceIds),
     };
