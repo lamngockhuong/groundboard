@@ -34,6 +34,9 @@ Options:
                           into --max-edge would draw text smaller, the board is drawn at scale 1
                           or more and cut into tiles <output>-r<row>c<col>.png instead
       --direction <dir>   right (default) or down, for a board
+      --check-sources <root>
+                          Check every cited quote against the files under <root>, as "render"
+                          does; the image then says its sources were checked. A board only
       --references        Draw the cached Figma image of each frame beside it, as "render" does
       --no-overlay        Ignore <board>.overlay.json beside a <board>.board.json
   -h, --help              Show this help
@@ -134,6 +137,7 @@ export async function pngCommand(
       "max-edge": { type: "string" },
       "min-text": { type: "string" },
       direction: { type: "string" },
+      "check-sources": { type: "string" },
       references: { type: "boolean" },
       overlay: { type: "boolean", default: true },
       help: { type: "boolean", short: "h" },
@@ -168,12 +172,21 @@ export async function pngCommand(
   const json = await readJsonInput(input === "-" ? "-" : path.resolve(io.cwd, input), io);
   const isScene =
     typeof json === "object" && json !== null && (json as { type?: unknown }).type === "excalidraw";
+  const checkSources = values["check-sources"];
+  if (isScene && checkSources !== undefined) {
+    throw new CliError(EXIT.usage, "--check-sources applies to a board, not to a drawn scene");
+  }
   const scene = isScene
     ? json
     : await sceneFromBoard(
         json,
         input,
-        { direction, overlay: values.overlay ?? true, references: values.references ?? false },
+        {
+          direction,
+          overlay: values.overlay ?? true,
+          references: values.references ?? false,
+          ...(checkSources !== undefined ? { checkSources } : {}),
+        },
         io,
       );
   if (typeof scene === "number") return scene;

@@ -226,6 +226,7 @@ npx groundboard render board.json --references          # embeds the cached Figm
 npx groundboard figma entry board.json --frame frame.xml --image frame.png
                                                         # writes the frame's Figma cache entry
 npx groundboard validate board.json --check-sources .   # exit 3 on any issue
+npx groundboard validate .groundboard/*.board.json      # several boards, one start
 npx groundboard schema                                  # the board JSON Schema
 npx groundboard png board.json                          # writes board.png (needs @groundboard/png)
 ```
@@ -257,6 +258,7 @@ npm install @groundboard/png@<version>                   # next to a project or 
 groundboard png .groundboard/checkout.board.json         # writes .groundboard/checkout.png
 groundboard png board.excalidraw -o out/board.png --theme dark
 groundboard png board.json --max-edge 2400 --min-text 10
+groundboard png board.json --check-sources .             # the image says its sources were checked
 ```
 
 - `--font` picks the reading font as the viewer's font menu does; the default, `sans`, is the

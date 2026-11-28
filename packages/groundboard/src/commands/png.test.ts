@@ -14,7 +14,7 @@ import { decodePng } from "../png.ts";
 import { VERSION } from "../version.ts";
 import { run } from "./index.ts";
 import type { CliIO } from "./io.ts";
-import { installHint, PNG_PACKAGE, pngCommand } from "./png.ts";
+import { installHint, PNG_PACKAGE, type PngRenderer, pngCommand } from "./png.ts";
 
 const repoRoot = path.resolve(import.meta.dirname, "../../../..");
 let dir: string;
@@ -67,6 +67,62 @@ describe("groundboard png without @groundboard/png", () => {
     expect(hint).toBe(
       `npx -y -p groundboard@${VERSION} -p ${PNG_PACKAGE}@${VERSION} groundboard png 'my board.json' --theme dark`,
     );
+  });
+});
+
+describe("groundboard png --check-sources", () => {
+  /** A renderer that keeps the scene it is given instead of drawing it. */
+  const keeping = () => {
+    const seen: { scene?: { elements: Array<{ id: string; text?: string }> } } = {};
+    const load = async (): Promise<PngRenderer> => ({
+      renderPng: async (scene) => {
+        seen.scene = scene as typeof seen.scene;
+        const png = new Uint8Array([0]);
+        return {
+          scale: 1,
+          width: 1,
+          height: 1,
+          rows: 1,
+          cols: 1,
+          tiles: [{ row: 1, col: 1, width: 1, height: 1, png }],
+        };
+      },
+    });
+    return { seen, load };
+  };
+  const status = (scene: { elements: Array<{ id: string; text?: string }> } | undefined) =>
+    scene?.elements.find((e) => e.id === "title-status")?.text;
+
+  test("draws a board whose sources match as checked", async () => {
+    const io = capture(dir);
+    const { seen, load } = keeping();
+    const args = ["orders.board.json", "-o", "checked.png", "--check-sources", repoRoot];
+    expect(await pngCommand(args, io, load)).toBe(0);
+    expect(status(seen.scene)).not.toBe("Sources NOT checked");
+    expect(status(seen.scene)).toMatch(/checked/i);
+  });
+
+  test("refuses a drawn scene", async () => {
+    const io = capture(dir);
+    const { load } = keeping();
+    await expect(
+      pngCommand(["orders.excalidraw", "--check-sources", "."], io, load),
+    ).rejects.toMatchObject({
+      exitCode: 2,
+      message: expect.stringMatching(/not to a drawn scene/),
+    });
+  });
+
+  test("a board with a stale quote exits 3 with its issues and draws nothing", async () => {
+    const board = JSON.parse(readFileSync(path.join(dir, "orders.board.json"), "utf8"));
+    const source = board.sources.find((s: { quote?: string }) => s.quote !== undefined);
+    source.quote = "this line is not in the file";
+    writeFileSync(path.join(dir, "stale.board.json"), JSON.stringify(board));
+    const io = capture(dir);
+    const { seen, load } = keeping();
+    expect(await pngCommand(["stale.board.json", "--check-sources", repoRoot], io, load)).toBe(3);
+    expect(io.err).toContain("issue(s)");
+    expect(seen.scene).toBeUndefined();
   });
 });
 

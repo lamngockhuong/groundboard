@@ -12,7 +12,7 @@ Usage: groundboard <command> [options]
 Commands:
   render <board.json>    Validate, lay out and write an .excalidraw scene
   png <board.json>       Draw a board or .excalidraw scene as PNG (needs @groundboard/png)
-  validate <board.json>  Check a board and, with --check-sources, its citations
+  validate <board...>    Check boards and, with --check-sources, their citations
   atlas check [dir]      Check every board of a screen atlas and the refs between them
   schema                 Print the board JSON Schema
   mcp                    Run the MCP server over stdio
