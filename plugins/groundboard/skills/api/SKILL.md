@@ -120,7 +120,8 @@ which one:
 | What the handler does (read in the code) | `handler.shape` | Board |
 |---|---|---|
 | reads or writes a table with no branch. A read with one "not found, so 404" branch still belongs here, and so does DTO validation the framework runs | no `handler` | the card is enough |
-| branches for real: two or more outcomes besides the 404 of its first read (a permission, the current state, a conflict) | `flow` | a flow board |
+| branches for real: two or more outcomes the caller can tell apart (another status, body or refusal) besides the 404 of its first read (a permission, the current state, a conflict) | `flow` | a flow board |
+| tests a condition only to do one more side task (clean up rows, write a log) and returns the same response either way | not `flow`: the caller sees one outcome. The side task is a `writes` edge, with `detail` saying when it runs | the card is enough |
 | sets a status column that has a named set of values (`status = 'CANCELLED'`, an enum) | `state` | a state machine |
 | adds or deletes a marker row (suspend and lift through a `suspensions` table) | not `state`: it is a `writes` edge, plus `flow` when it branches (already suspended, so 409) | a flow board, or the card |
 | sends a request over the network while it runs: an identity provider such as Cognito, another API, a message to a queue, S3 `PutObject` or `GetObject`, a cache such as Redis or Valkey (see below) | `sequence` | a sequence board |

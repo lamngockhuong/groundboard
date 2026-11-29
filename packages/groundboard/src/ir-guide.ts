@@ -387,7 +387,8 @@ job's board.
 An endpoint whose handler has logic worth a board of its own says so with \`handler\`:
 \`{ "shape": "sequence", "sourceIds": ["authorize-line"] }\`, citing the very line that makes it
 so. Pick the shape from what the handler does: \`flow\` when it branches for real (two outcomes
-or more besides the 404 of its first read), \`state\` when it sets a status column with a named
+or more the caller can tell apart, besides the 404 of its first read; an \`if\` that only adds a
+side task, such as cleaning up rows, and returns the same response either way is not a branch), \`state\` when it sets a status column with a named
 set of values (\`status = 'CANCELLED'\`), \`sequence\` when it sends a request over the network while
 it runs (an identity provider, another API, a queue, S3 \`PutObject\`, a cache such as Redis,
 unless the person chose to leave cache calls out); when several hold,
