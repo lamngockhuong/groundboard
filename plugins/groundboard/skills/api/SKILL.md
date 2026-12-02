@@ -29,8 +29,8 @@ Call `get_board_schema`. If its schema has no `endpoint` node kind, or its `endp
 `guards` field, the plugin's MCP server is older than this skill: stop, and tell the user to
 update the groundboard plugin. Before writing the newer fields this skill uses, check the
 schema has them too: `direction` at the top level, `detail` on an edge, `about` on a node, and
-ids of up to 128 characters. A server that lacks one drops it: a current one says so in a warning
-("... is not a board field and was dropped"), an older one without a word. Do not write a board
+ids of up to 128 characters. A server that lacks one ignores it: a current one says so in a warning
+("... is not a board field and is ignored"), an older one without a word. Do not write a board
 an older server would refuse or strip.
 
 ### 1. Pick the resources and the mode
@@ -196,7 +196,7 @@ participants in the order `nodes` lists them; add a new participant at the end. 
 
 1. Call `validate_board` with `checkSourcesRoot: "."` on every board you wrote; fix every
    issue, and act on the warnings (an endpoint ref that differs from the one its route gives, a
-   field that was dropped).
+   field that is ignored).
 2. Call `check_atlas` and fix what it reports: a stale quote, an `api:` ref no board defines, a
    ref defined twice.
 3. At most 3 rounds; then report what is left with its JSON path.

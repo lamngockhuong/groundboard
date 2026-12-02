@@ -29,9 +29,9 @@ describe("lintUnknownFields", () => {
     b.nodes[1].bar = "x";
     b.baz = true;
     expect(lintUnknownFields(b)).toEqual([
-      "baz is not a board field and was dropped; see get_board_schema",
-      "nodes[1].bar is not a board field and was dropped; see get_board_schema",
-      "edges[0].foo is not a board field and was dropped; see get_board_schema",
+      "baz is not a board field and is ignored; see get_board_schema",
+      "nodes[1].bar is not a board field and is ignored; see get_board_schema",
+      "edges[0].foo is not a board field and is ignored; see get_board_schema",
     ]);
     expect(parseBoard(b).ok).toBe(true);
   });
@@ -47,7 +47,7 @@ describe("lintUnknownFields", () => {
     const warnings = lintUnknownFields(b);
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toBe(
-      "`note` on 12 edges[] (edges[0].note, edges[1].note, edges[2].note, and 9 more) is not a board field and was dropped; see get_board_schema",
+      "`note` on 12 edges[] (edges[0].note, edges[1].note, edges[2].note, and 9 more) is not a board field and is ignored; see get_board_schema",
     );
   });
 
@@ -65,13 +65,13 @@ describe("lintUnknownFields", () => {
     b.sources.push({ id: "c", path: "a.ts", line: 1, url: "x" });
     b.fragments = [{ id: "f1", kind: "opt", operands: [{ id: "o", label: "x" }], note: "y" }];
     expect(lintUnknownFields(b)).toEqual([
-      "repo.branch is not a board field and was dropped; see get_board_schema",
-      "nodes[2].guards[0].role is not a board field and was dropped; see get_board_schema",
-      "nodes[2].handler.why is not a board field and was dropped; see get_board_schema",
-      "fragments[0].note is not a board field and was dropped; see get_board_schema",
-      "fragments[0].operands[0].label is not a board field and was dropped; see get_board_schema",
-      "sources[1].path is not a board field and was dropped; see get_board_schema",
-      "sources[2].url is not a board field and was dropped; see get_board_schema",
+      "repo.branch is not a board field and is ignored; see get_board_schema",
+      "nodes[2].guards[0].role is not a board field and is ignored; see get_board_schema",
+      "nodes[2].handler.why is not a board field and is ignored; see get_board_schema",
+      "fragments[0].note is not a board field and is ignored; see get_board_schema",
+      "fragments[0].operands[0].label is not a board field and is ignored; see get_board_schema",
+      "sources[1].path is not a board field and is ignored; see get_board_schema",
+      "sources[2].url is not a board field and is ignored; see get_board_schema",
     ]);
   });
 

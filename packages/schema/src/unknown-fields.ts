@@ -120,7 +120,7 @@ export function lintUnknownFields(input: unknown): string[] {
     if (keys !== undefined) visit(source, keys, `sources[${i}]`, "sources[]");
   });
 
-  const advice = "is not a board field and was dropped; see get_board_schema";
+  const advice = "is not a board field and is ignored; see get_board_schema";
   return [...found.values()].map(({ pattern, field, paths }) => {
     if (paths.length === 1) return `${paths[0]} ${advice}`;
     const listed = paths.slice(0, LISTED_PATHS).join(", ");

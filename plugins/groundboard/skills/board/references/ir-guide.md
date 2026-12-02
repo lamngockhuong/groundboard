@@ -26,8 +26,8 @@ Ids use letters, digits, `_`, `.`, `:` and `-`, at most 128 characters, unique w
 Keep them short all the same: an edge's id need not repeat the ids of both its ends
 (`post-cancel-w-applications`, not `e-ep-post-applications-id-cancel-writes-db-applications`).
 
-A field the schema does not know is dropped, with a warning that names its JSON path
-(`edges[3].foo is not a board field and was dropped`). Read `get_board_schema` rather than
+A field the schema does not know is ignored, with a warning that names its JSON path
+(`edges[3].foo is not a board field and is ignored`). Read `get_board_schema` rather than
 guessing a field.
 
 ## Node kinds
