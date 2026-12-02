@@ -166,6 +166,13 @@ function removedBy(result: SequenceEditResult): string | null {
     .join(", ");
 }
 
+/** The notes and questions an edit would leave about no message, by label; null when none. */
+function unanchoredLabels(result: SequenceEditResult, byId: Map<string, Item>): string | null {
+  const ids = result.ok ? (result.unanchored ?? []) : [];
+  if (ids.length === 0) return null;
+  return ids.map((id) => str(byId.get(id)?.label) || id).join(", ");
+}
+
 /** A form that adds a message: who sends it to whom, its label and how it is sent. */
 function AddMessageForm({
   participants,
@@ -436,7 +443,15 @@ export function SequenceEditPanel({ board, selection, apply }: Props) {
             className="danger"
             onClick={() => {
               const count = participantRemoval(board, str(participant.id)).length;
-              if (window.confirm(tn("sequenceEdit.removeParticipantConfirm", count))) {
+              const dry = removeParticipant(board, str(participant.id));
+              const notes = unanchoredLabels(dry, byId);
+              const question = [
+                notes ? t("sequenceEdit.removeMessageUnanchors", { notes }) : null,
+                tn("sequenceEdit.removeParticipantConfirm", count),
+              ]
+                .filter(Boolean)
+                .join("\n");
+              if (window.confirm(question)) {
                 void apply((b) => removeParticipant(b, str(participant.id)));
               }
             }}
@@ -567,13 +582,17 @@ export function SequenceEditPanel({ board, selection, apply }: Props) {
             onClick={() => {
               const dry = removeMessage(board, str(message.id));
               const removed = removedBy(dry);
-              const unanchored = dry.ok ? (dry.unanchored ?? []) : [];
-              const question = removed
-                ? t("sequenceEdit.removeMessageConfirm", { fragments: removed })
-                : unanchored.length > 0
-                  ? t("sequenceEdit.removeMessageUnanchors", { notes: unanchored.join(", ") })
-                  : null;
-              if (question && !window.confirm(question)) return;
+              const notes = unanchoredLabels(dry, byId);
+              if (removed || notes) {
+                const question = [
+                  removed ? t("sequenceEdit.removeMessageConfirm", { fragments: removed }) : null,
+                  notes ? t("sequenceEdit.removeMessageUnanchors", { notes }) : null,
+                  t("sequenceEdit.removeAnyway"),
+                ]
+                  .filter(Boolean)
+                  .join("\n");
+                if (!window.confirm(question)) return;
+              }
               void apply((b) => removeMessage(b, str(message.id)));
             }}
           >

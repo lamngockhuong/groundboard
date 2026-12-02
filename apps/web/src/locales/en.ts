@@ -606,8 +606,9 @@ export const en = {
   "sequenceEdit.downRemoves":
     "Moving it down removes the frame {fragments}; the messages it held become manual.",
   "sequenceEdit.removeMessageConfirm":
-    "Removing this message also removes the frame {fragments}, and the messages it held become manual. Remove it?",
+    "Removing this message also removes the frame {fragments}, and the messages it held become manual.",
   "sequenceEdit.about": "About message",
   "sequenceEdit.aboutNone": "Not about a message",
-  "sequenceEdit.removeMessageUnanchors": "{notes} will no longer be about any message. Remove it?",
+  "sequenceEdit.removeMessageUnanchors": "{notes} will no longer be about any message.",
+  "sequenceEdit.removeAnyway": "Remove it?",
 } as const;

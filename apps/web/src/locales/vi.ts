@@ -593,8 +593,9 @@ export const vi: Messages = {
   "sequenceEdit.downRemoves":
     "Dời xuống sẽ xoá khung {fragments}; các message trong khung thành manual.",
   "sequenceEdit.removeMessageConfirm":
-    "Xoá message này cũng xoá khung {fragments}, các message trong khung thành manual. Vẫn xoá?",
+    "Xoá message này cũng xoá khung {fragments}, các message trong khung thành manual.",
   "sequenceEdit.about": "Về message",
   "sequenceEdit.aboutNone": "Không gắn với message nào",
-  "sequenceEdit.removeMessageUnanchors": "{notes} sẽ không còn gắn với message nào. Vẫn xoá?",
+  "sequenceEdit.removeMessageUnanchors": "{notes} sẽ không còn gắn với message nào.",
+  "sequenceEdit.removeAnyway": "Vẫn xoá?",
 };
