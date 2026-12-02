@@ -133,6 +133,57 @@ describe("lintDuplicateEdges", () => {
     ).toEqual([]);
   });
 
+  test("checks the detail of an edge like its label", () => {
+    const b: Board = { ...board("Pay"), edges: [edge("e1", { detail: "mails bob@shop.io" })] };
+    expect(lintBoardText(b)).toEqual([expect.stringMatching(/^edges\[0\]\.detail .*email/)]);
+  });
+
+  const message = (id: string, extra: Partial<Board["edges"][number]> = {}) => ({
+    id,
+    from: "api",
+    to: "web",
+    kind: "message" as const,
+    label: "404 BUSINESS_OFFICE_NOT_FOUND",
+    messageType: "reply" as const,
+    sourceIds: [id],
+    ...extra,
+  });
+
+  test("does not warn about the same reply in two operands", () => {
+    expect(
+      lintDuplicateEdges({
+        edges: [message("m1", { operandId: "gone" }), message("m2", { operandId: "deleted" })],
+      }),
+    ).toEqual([]);
+  });
+
+  test("does not warn about the same message sent again later in one operand", () => {
+    expect(
+      lintDuplicateEdges({
+        edges: [
+          message("m1", { operandId: "o" }),
+          message("m2", { operandId: "o", label: "retry" }),
+          message("m3", { operandId: "o" }),
+        ],
+      }),
+    ).toEqual([]);
+  });
+
+  test("warns about the same message sent twice in a row in one operand", () => {
+    const warnings = lintDuplicateEdges({
+      edges: [message("m1", { operandId: "o" }), message("m2", { operandId: "o" })],
+    });
+    expect(warnings).toEqual([
+      expect.stringMatching(/^edges\[1\] \(`m2`\) repeats edges\[0\] \(`m1`\).*twice in a row/),
+    ]);
+  });
+
+  test("a message differing only in how it is sent is not a repeat", () => {
+    expect(
+      lintDuplicateEdges({ edges: [message("m1"), message("m2", { messageType: undefined })] }),
+    ).toEqual([]);
+  });
+
   test("reaches validate warnings through lintBoardText", () => {
     const b: Board = { ...board("Pay"), edges: [edge("e1"), edge("e2")] };
     b.nodes = [

@@ -27,9 +27,11 @@ The board format, including the API rules and how to name an endpoint's ref, is 
 
 Call `get_board_schema`. If its schema has no `endpoint` node kind, or its `endpoint` has no
 `guards` field, the plugin's MCP server is older than this skill: stop, and tell the user to
-update the groundboard plugin. An older server drops a field it does not know without a word, so
-the guards you read would vanish from the board. Do not write a board an older server would
-refuse or strip.
+update the groundboard plugin. Before writing the newer fields this skill uses, check the
+schema has them too: `direction` at the top level, `detail` on an edge, `about` on a node, and
+ids of up to 128 characters. A server that lacks one ignores it: a current one says so in a warning
+("... is not a board field and is ignored"), an older one without a word. Do not write a board
+an older server would refuse or strip.
 
 ### 1. Pick the resources and the mode
 
@@ -117,13 +119,25 @@ which one:
 
 | What the handler does (read in the code) | `handler.shape` | Board |
 |---|---|---|
-| reads or writes one table, with no branch | no `handler` | the card is enough |
-| branches inside (`if`, `switch`, an error thrown on a condition) | `flow` | a flow board |
-| changes the state of a record (`status = ...`) | `state` | a state machine |
-| calls out (an identity provider such as Cognito, a bank's API, a queue, a batch) | `sequence` | a sequence board |
+| reads or writes a table with no branch. A read with one "not found, so 404" branch still belongs here, and so does DTO validation the framework runs | no `handler` | the card is enough |
+| branches for real: two or more outcomes the caller can tell apart (another status, body or refusal) besides the 404 of its first read (a permission, the current state, a conflict) | `flow` | a flow board |
+| tests a condition only to do one more side task (clean up rows, write a log) and returns the same response either way | not `flow`: the caller sees one outcome. The side task is a `writes` edge, with `detail` saying when it runs | the card is enough |
+| sets a status column that has a named set of values (`status = 'CANCELLED'`, an enum) | `state` | a state machine |
+| adds or deletes a marker row (suspend and lift through a `suspensions` table) | not `state`: it is a `writes` edge, plus `flow` when it branches (already suspended, so 409) | a flow board, or the card |
+| sends a request over the network while it runs: an identity provider such as Cognito, another API, a message to a queue, S3 `PutObject` or `GetObject`, a cache such as Redis or Valkey (see below) | `sequence` | a sequence board |
+| signs a URL on the spot (an S3 presigned URL with `getSignedUrl`, a CloudFront signer) | not `sequence`: signing is a computation, with no request. Pick by the rows above (usually no `handler`, or `flow` when it checks a permission on the document) | as the row it falls in |
 
 When several hold, prefer `sequence`, then `state`, then `flow`. Cite in `handler.sourceIds`
-the very line that makes it so: the outside call, the state change, the branch. An endpoint
+the very line that makes it so: the outside call, the state change, the branch. When you hesitate
+between two rows, say which and why in the report (step 6), so the reader sees the call.
+
+A call to a cache (Redis, Valkey, Memcached) is a request over the network, so it counts for
+`sequence`. Whether the reader wants it drawn is theirs to choose: a handler that writes the
+database and then only evicts a cache key may read better as a card. The first time a handler's
+only call out is to a cache, ask the person once, for the whole run: "count cache calls as calls
+out (`sequence`), or leave them out and pick the shape from the rest of the handler?" Apply the
+answer to every endpoint. With nobody to ask, count them, and record the choice as an
+assumption in the report. An endpoint
 with `handler` and nothing that explains it is listed by `check_atlas` and marked "No flow
 yet" in the viewer.
 
@@ -147,6 +161,10 @@ flow board, turn it into a `calls` edge and say so in the report.
   when you did not read the handler.
 - The `reads`, `writes` and `enqueues` edges of step 2H, from the endpoint, with `toRef`. They are
   drawn as tags inside the endpoint's row, not as arrows.
+- Keep ids short; an id is at most 128 characters. An endpoint's id need not repeat `ep-` with the
+  method and the whole path: `post-cancel` is enough when the resource holds one. A data edge's id
+  is `<endpoint-id>-r-<table>`, `-w-` or `-q-` (reads, writes, enqueues), not a repeat of both
+  refs.
 - `handler: { "shape": "<flow|state|sequence>", "sourceIds": [...] }` on each endpoint step 2P
   picked a board for.
 - A resource with more than 40 endpoints is too tall to read: split it by sub-resource
@@ -177,13 +195,23 @@ participants in the order `nodes` lists them; add a new participant at the end. 
 ### 5. Check and repair
 
 1. Call `validate_board` with `checkSourcesRoot: "."` on every board you wrote; fix every
-   issue, and act on the warnings (an endpoint ref that differs from the one its route gives).
+   issue, and act on the warnings (an endpoint ref that differs from the one its route gives, a
+   field that is ignored).
 2. Call `check_atlas` and fix what it reports: a stale quote, an `api:` ref no board defines, a
    ref defined twice.
 3. At most 3 rounds; then report what is left with its JSON path.
 
-Without the MCP tools, run `npx groundboard validate <file> --check-sources .` and
-`npx groundboard atlas check`.
+Without the MCP tools, each tool has a CLI command:
+
+| MCP tool | CLI |
+|---|---|
+| `validate_board` | `npx groundboard validate <file...> --check-sources .` (several files in one run) |
+| `check_atlas` | `npx groundboard atlas check` |
+| `render_board` | `npx groundboard render <file> --check-sources .` |
+
+With many boards, run `atlas check` once rather than `validate` on each file: it checks every
+board, its sources and the refs between boards in one start. For an image a reviewer looks at,
+run `npx groundboard png <file> --check-sources .`, so the image says its sources were checked.
 
 ### 6. Report
 
@@ -196,6 +224,7 @@ Without the MCP tools, run `npx groundboard validate <file> --check-sources .` a
 - how many endpoints have a guard and how many have none found, and the `reads`, `writes` and
   `enqueues` edges by target board; queries and jobs left without an edge because their board
   does not exist yet;
+- whether cache calls counted as calls out, and whether the person chose that or you assumed it;
 - the mode, and the grounding `check_atlas` prints for each board;
 - the reader level and the "surely knows" list, saying whether the person who gave the task
   picked the level or you inferred it, and the terms you explained in a `detail`.

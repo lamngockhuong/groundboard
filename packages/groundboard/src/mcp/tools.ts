@@ -170,7 +170,9 @@ export function registerTools(
         direction: z
           .enum(["right", "down"])
           .optional()
-          .describe("Layout direction; default right."),
+          .describe(
+            "Layout direction; overrides the board's own `direction`, which defaults to right.",
+          ),
         checkSourcesRoot: checkSourcesRootArg,
         outputPath: z
           .string()

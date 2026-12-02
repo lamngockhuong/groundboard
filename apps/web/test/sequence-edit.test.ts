@@ -12,6 +12,7 @@ import {
   participantRemoval,
   removeMessage,
   removeParticipant,
+  setAbout,
   setFragmentKind,
   setMessage,
   setOperandGuard,
@@ -389,5 +390,48 @@ describe("a long run of edits", () => {
     let back: RawBoard | null = current;
     for (let i = 0; i < applied; i++) back = history.undo() ?? back;
     expect(back).toEqual(start);
+  });
+});
+
+describe("questions and notes about a message", () => {
+  const withQuestion = (about?: string) => {
+    const b = board();
+    nodes(b).push({ id: "why", kind: "question", label: "Why 402?", ...(about ? { about } : {}) });
+    return b;
+  };
+  const why = (b: RawBoard) => nodes(b).find((n) => n.id === "why") as Item;
+
+  it("sets, changes and removes what a question is about, without making it manual", () => {
+    const set = ok(setAbout(withQuestion(), "why", "m7"));
+    expect(why(set.board)).toEqual({ id: "why", kind: "question", label: "Why 402?", about: "m7" });
+    const changed = ok(setAbout(set.board, "why", "m2"));
+    expect(why(changed.board).about).toBe("m2");
+    const cleared = ok(setAbout(changed.board, "why", undefined));
+    expect("about" in why(cleared.board)).toBe(false);
+  });
+
+  it("refuses a participant, and an id that is not a message", () => {
+    expect(setAbout(board(), "api", "m1").ok).toBe(false);
+    expect(setAbout(withQuestion(), "why", "bank").ok).toBe(false);
+  });
+
+  it("removing the message unanchors the question and keeps the board valid", () => {
+    const result = removeMessage(withQuestion("m7"), "m7");
+    const done = ok(result);
+    expect("about" in why(done.board)).toBe(false);
+    expect(result.ok && result.unanchored).toEqual(["why"]);
+    expect(parseBoard(done.board).ok).toBe(true);
+  });
+
+  it("removing a participant unanchors the questions about its messages", () => {
+    const result = removeParticipant(withQuestion("m2"), "bank");
+    const done = ok(result);
+    expect("about" in why(done.board)).toBe(false);
+    expect(result.ok && result.unanchored).toEqual(["why"]);
+  });
+
+  it("moving the message keeps what the question is about", () => {
+    const done = ok(moveMessage(withQuestion("m2"), "m2", -1));
+    expect(why(done.board).about).toBe("m2");
   });
 });

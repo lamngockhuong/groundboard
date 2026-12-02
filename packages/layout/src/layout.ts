@@ -42,7 +42,8 @@ export async function layoutBoard(
   board: Board,
   options: LayoutOptions = {},
 ): Promise<LaidOutBoard> {
-  const direction = options.direction ?? "right";
+  // What the caller asks for, then what the board says, then the default.
+  const direction = options.direction ?? board.direction ?? "right";
   options.signal?.throwIfAborted();
   // A sequence board places its columns and rows itself; ELK is never started for it.
   if (isSequenceBoard(board)) return layoutSequence(board);

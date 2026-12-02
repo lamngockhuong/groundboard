@@ -16,6 +16,7 @@ import {
   type Issue,
   lintBoardText,
   lintOverlayText,
+  lintUnknownFields,
   parseBoard,
   parseOverlay,
 } from "@groundboard/schema";
@@ -32,6 +33,7 @@ export const OUTPUT_FORMATS: readonly OutputFormat[] = ["excalidraw"];
 
 export interface RenderBoardOptions {
   to?: OutputFormat;
+  /** Overrides the board's own `direction`; without either, the layout runs right. */
   direction?: Direction;
   /** Check every cited quote against the files under this directory. */
   checkSourcesRoot?: string;
@@ -87,10 +89,13 @@ export async function validateBoard(
   input: unknown,
   options: Pick<RenderBoardOptions, "checkSourcesRoot"> = {},
 ): Promise<ValidateResult> {
+  const fieldWarnings = lintUnknownFields(input);
   const parsed = parseBoard(input);
-  if (!parsed.ok) return { ok: false, issues: parsed.error, warnings: [], sourcesChecked: null };
+  if (!parsed.ok) {
+    return { ok: false, issues: parsed.error, warnings: fieldWarnings, sourcesChecked: null };
+  }
   const board = parsed.value;
-  const textWarnings = lintBoardText(board);
+  const textWarnings = [...fieldWarnings, ...lintBoardText(board)];
   if (options.checkSourcesRoot === undefined) {
     return {
       ok: true,
@@ -136,18 +141,21 @@ export async function renderBoard(
     };
   }
   const board = validated.board;
-  const direction = options.direction ?? "right";
+  const direction = options.direction;
   const references: LoadedReferences | undefined =
     options.references === undefined ? undefined : await loadReferences(board, options.references);
   const sizes = references !== undefined && references.cached > 0 ? references.sizes : undefined;
   const laidOut: LaidOutBoard =
     options.workerTimeoutMs !== undefined
       ? await layoutInWorker(board, {
-          direction,
+          ...(direction ? { direction } : {}),
           timeoutMs: options.workerTimeoutMs,
           ...(sizes ? { references: sizes } : {}),
         })
-      : await layoutBoard(board, { direction, ...(sizes ? { references: sizes } : {}) });
+      : await layoutBoard(board, {
+          ...(direction ? { direction } : {}),
+          ...(sizes ? { references: sizes } : {}),
+        });
   const overlaid = withOverlay(laidOut, board, options.overlay);
   const sourcesChecked = stale ? null : validated.sourcesChecked;
   const scene = renderExcalidraw(overlaid.laidOut, board, {
@@ -159,11 +167,46 @@ export async function renderBoard(
     ok: true,
     scene,
     issues: [],
-    warnings: [...validated.warnings, ...(references?.warnings ?? []), ...overlaid.warnings],
+    warnings: [
+      ...validated.warnings,
+      ...wideBoardWarning(board, laidOut, direction),
+      ...(references?.warnings ?? []),
+      ...overlaid.warnings,
+    ],
     sourcesChecked,
     ...(stale ? { stale: true, staleIssues: validated.issues } : {}),
     ...(references ? { references: { frames: references.frames, cached: references.cached } } : {}),
   };
+}
+
+/** A flow board this many times wider than tall is a long chain laid out sideways. */
+export const WIDE_BOARD_RATIO = 2.5;
+/** Fewer nodes than this never make a chain long enough to be worth turning. */
+export const WIDE_BOARD_MIN_NODES = 8;
+/** A board narrower than this, in pixels at scale 1, reads well whichever way it runs. */
+export const WIDE_BOARD_MIN_WIDTH = 3000;
+/** Kinds of the atlas's overview, API, database and batch boards, which are wide by design. */
+const ATLAS_KINDS = new Set(["screen", "resource", "endpoint", "table", "job"]);
+
+/**
+ * A warning for a flow, state machine or cause tree that lays out wider than a screen and much
+ * wider than tall, with no direction chosen by the board or the caller: a long chain reads better
+ * top to bottom.
+ */
+export function wideBoardWarning(
+  board: Board,
+  laidOut: Pick<LaidOutBoard, "width" | "height" | "sequence">,
+  direction: Direction | undefined,
+): string[] {
+  if (direction !== undefined || board.direction !== undefined) return [];
+  if (laidOut.sequence !== undefined || board.nodes.length < WIDE_BOARD_MIN_NODES) return [];
+  if (board.nodes.some((n) => ATLAS_KINDS.has(n.kind))) return [];
+  if (laidOut.width <= WIDE_BOARD_MIN_WIDTH) return [];
+  if (laidOut.width <= WIDE_BOARD_RATIO * laidOut.height) return [];
+  const size = `${Math.round(laidOut.width)}×${Math.round(laidOut.height)}`;
+  return [
+    `the board lays out ${size} px; a long chain reads better top to bottom: set "direction": "down"`,
+  ];
 }
 
 /**

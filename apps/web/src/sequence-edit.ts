@@ -94,8 +94,28 @@ function finish(board: RawBoard, edges: Item[], fragments?: Item[]): SequenceEdi
 /** A fragment an edit removes, named for the panel by its kind and its emptied operand's guard. */
 export type RemovedFrame = RemovedFragment;
 
-/** An edit's result, with the fragments it removed on the way. */
-export type SequenceEditResult = EditResult & { removed?: RemovedFrame[] };
+/**
+ * An edit's result, with the fragments it removed on the way, and the questions and notes that
+ * were about a removed message and are no longer about any.
+ */
+export type SequenceEditResult = EditResult & { removed?: RemovedFrame[]; unanchored?: string[] };
+
+/** Drops `about` from every node about a removed message; the ids of those nodes. */
+function unanchor(nodes: Item[], goneEdges: ReadonlySet<string>): { nodes: Item[]; ids: string[] } {
+  const ids: string[] = [];
+  const out = nodes.map((node) => {
+    const about = str(node.about);
+    if (about === undefined || !goneEdges.has(about)) return node;
+    ids.push(String(node.id));
+    const { about: _gone, ...rest } = node;
+    return rest;
+  });
+  return { nodes: ids.length > 0 ? out : nodes, ids };
+}
+
+/** Adds the nodes an edit unanchored to its result. */
+const withUnanchored = (result: SequenceEditResult, ids: string[]): SequenceEditResult =>
+  result.ok && ids.length > 0 ? { ...result, unanchored: ids } : result;
 
 /**
  * Tidies the fragments after an edit (`pruneFragments`): a message lifted out of a removed
@@ -195,15 +215,19 @@ export function removeParticipant(board: RawBoard, nodeId: string): SequenceEdit
   const goneSources = new Set(
     orphanedSources(board, (item) => item.id === nodeId || goneEdges.has(String(item.id))),
   );
+  const kept = unanchor(
+    list(board, "nodes").filter((n) => n.id !== nodeId),
+    goneEdges,
+  );
   const next: RawBoard = {
     ...board,
-    nodes: list(board, "nodes").filter((n) => n.id !== nodeId),
+    nodes: kept.nodes,
     edges: list(board, "edges").filter((e) => !goneEdges.has(String(e.id))),
   };
   if (Array.isArray(board.sources)) {
     next.sources = (board.sources as Item[]).filter((s) => !goneSources.has(String(s.id)));
   }
-  return checkedTidy(next);
+  return withUnanchored(checkedTidy(next), kept.ids);
 }
 
 /**
@@ -286,11 +310,36 @@ export function removeMessage(board: RawBoard, edgeId: string): SequenceEditResu
   const goneSources = new Set(
     orphanedSources(board, (item) => item.id === edgeId && "from" in item),
   );
-  const next: RawBoard = { ...board, edges: list(board, "edges").filter((e) => e.id !== edgeId) };
+  const kept = unanchor(list(board, "nodes"), new Set([edgeId]));
+  const next: RawBoard = {
+    ...board,
+    edges: list(board, "edges").filter((e) => e.id !== edgeId),
+    ...(kept.ids.length > 0 ? { nodes: kept.nodes } : {}),
+  };
   if (Array.isArray(board.sources)) {
     next.sources = (board.sources as Item[]).filter((s) => !goneSources.has(String(s.id)));
   }
-  return checkedTidy(next);
+  return withUnanchored(checkedTidy(next), kept.ids);
+}
+
+/**
+ * Sets the message a question or a note is about, or removes it with `undefined`. A question
+ * or a note is not a claim, so nothing becomes manual.
+ */
+export function setAbout(board: RawBoard, nodeId: string, edgeId: string | undefined): EditResult {
+  const nodes = list(board, "nodes");
+  const at = nodes.findIndex(
+    (n) => n.id === nodeId && (n.kind === "question" || n.kind === "note"),
+  );
+  const node = nodes[at];
+  if (!node) return refuse(`no question or note \`${nodeId}\``);
+  if (str(node.about) === edgeId) return { ok: true, board };
+  const next: Item = { ...node };
+  if (edgeId === undefined) delete next.about;
+  else next.about = edgeId;
+  const out = [...nodes];
+  out[at] = next;
+  return checked({ ...board, nodes: out });
 }
 
 /** What moving a message one step would do: swap it, or take it out of or into a fragment. */

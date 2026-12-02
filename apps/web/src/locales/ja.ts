@@ -548,6 +548,8 @@ export const ja: Messages = {
   "sequence.fromTo": "{from} から {to} へ",
   "sequence.previous": "前のメッセージ",
   "sequence.next": "次のメッセージ",
+  "sequence.about": "メッセージ {number} について",
+  "sequence.notesAbout": "このメッセージについて",
   "sequence.guard": "条件:",
   "sequence.badge": "シーケンス図",
   "sequenceEdit.category": "種類",
@@ -593,5 +595,9 @@ export const ja: Messages = {
   "sequenceEdit.downRemoves":
     "下へ移動すると枠 {fragments} が削除され、中のメッセージは手動編集になります。",
   "sequenceEdit.removeMessageConfirm":
-    "このメッセージを削除すると枠 {fragments} も削除され、中のメッセージは手動編集になります。削除しますか？",
+    "このメッセージを削除すると枠 {fragments} も削除され、中のメッセージは手動編集になります。",
+  "sequenceEdit.about": "対象のメッセージ",
+  "sequenceEdit.aboutNone": "どのメッセージにも付けない",
+  "sequenceEdit.removeMessageUnanchors": "{notes} はどのメッセージにも付かなくなります。",
+  "sequenceEdit.removeAnyway": "削除しますか？",
 };

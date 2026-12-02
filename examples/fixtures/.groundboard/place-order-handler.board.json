@@ -35,6 +35,12 @@
       "label": "Job queue",
       "ref": "batch:send-receipt",
       "sourceIds": ["import-queue"]
+    },
+    {
+      "id": "retry",
+      "kind": "question",
+      "label": "Can the customer pay again with another card after a 402, or must they start over?",
+      "about": "refused"
     }
   ],
   "edges": [

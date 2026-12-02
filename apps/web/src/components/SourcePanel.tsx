@@ -601,6 +601,33 @@ function NodeSources({
         <Target target={target} atlas={atlas} currentSlug={currentSlug} onOpen={onOpen} />
       ) : null}
 
+      {node.about !== undefined && node.edgeId === undefined && onFocus ? (
+        <div className="panel-block">
+          <button type="button" className="link" onClick={() => onFocus(node.about as string)}>
+            {t("sequence.about", { number: node.aboutNumber ?? "?" })}
+            {node.aboutLabel ? `: ${node.aboutLabel}` : ""}
+          </button>
+        </div>
+      ) : null}
+
+      {isMessage && onFocus && node.notesAbout && node.notesAbout.length > 0 ? (
+        <div className="panel-block">
+          <h4 className="panel-section">
+            {t("sequence.notesAbout")}
+            <span className="count">{node.notesAbout.length}</span>
+          </h4>
+          <ul className="guard-list">
+            {node.notesAbout.map((note) => (
+              <li key={note.nodeId}>
+                <button type="button" className="link" onClick={() => onFocus(note.nodeId)}>
+                  {note.label}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
       {isMessage && onFocus && (node.previousId || node.nextId) ? (
         <div className="panel-block message-steps">
           <button

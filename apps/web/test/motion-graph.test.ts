@@ -171,6 +171,24 @@ describe("readMotionGraph", () => {
   });
 });
 
+describe("the line from a note to the message it is about", () => {
+  it("belongs to the note, so a presentation shows it only once the note shows", () => {
+    const anchor: El = {
+      id: "anchor/why",
+      type: "line",
+      customData: { groundboard: { anchorOf: "why", about: "m1" } },
+    };
+    const elements = [node("a"), node("b"), edge("m1", "a", "b"), node("why"), anchor];
+    const graph = readMotionGraph(elements);
+    expect(graph.owners.get("anchor/why")).toEqual({ kind: "node", id: "why" });
+    const steps = presentationSteps(graph);
+    const noteStep = steps.findIndex((s) => s.nodes.includes("why"));
+    expect(noteStep).toBeGreaterThan(0);
+    expect(hiddenAtStep(graph, steps, noteStep - 1).has("anchor/why")).toBe(true);
+    expect(hiddenAtStep(graph, steps, noteStep).has("anchor/why")).toBe(false);
+  });
+});
+
 describe("selectedBoardItems and arrowsTouching", () => {
   const elements = [
     node("a"),

@@ -14,14 +14,21 @@ which only by the specification.
 | `title` | yes | Short name of the board, at most 300 characters. |
 | `question` | yes | The question the board answers, as one sentence. |
 | `repo` | no | `{ url, commit }`: an `https:` URL with no credentials, and a 7 to 40 character hex commit. Both are needed for citation links. |
+| `direction` | no | `right` (the default) or `down`: which way the layout runs. Set `down` on a flow whose main path is a long chain, such as a handler that checks one thing after another; rendering warns when a flow without it lays out much wider than tall. A direction given when rendering (`--direction`, MCP `direction`) wins over it. A sequence board ignores it. Not the `direction` of a screen or element, which stacks their children (`row`, `column`). |
 | `tags` | no | Up to 10 short labels (at most 40 characters each, unique) that group the board with others in the viewer's sidebar: the role the screen serves (`service-admin`, `beneficiary`) or the area of the app (`announcements`). Any language. |
 | `groups` | no | `{ id, label, parentId? }`. Nesting is allowed, at most 4 levels, with no cycle. |
-| `nodes` | yes | `{ id, kind, label, detail?, groupId?, sourceIds, ref? }`, plus the screen fields below. At most 500. |
-| `edges` | no | `{ id, from, to, kind, label?, sourceIds? }`. `from` and `to` are node ids; a `navigates` edge may use `toRef` instead of `to`. |
+| `nodes` | yes | `{ id, kind, label, detail?, groupId?, sourceIds, ref? }`, plus the fields of each kind below (`about` on a question or note of a sequence board, see "Sequence diagrams"). At most 500. |
+| `edges` | no | `{ id, from, to, kind, label?, detail?, sourceIds?, manual? }`, plus `toRef` (instead of `to`, to a ref on another board), `fromColumn`, `toColumn` and `cardinality` on `references`, and `messageType`, `operandId` and `ref` on a `message`. `detail` is what the label leaves out (the error code a reply carries, the body it returns), shown when the edge is selected and never drawn. |
 | `sources` | no | One of five kinds; see "Sources". A source without `kind` is a code source. |
 | `fragments` | no | A sequence board's combined fragments (`alt`, `opt`, `loop`, `par`, `break`); see "Sequence diagrams". |
 
-Ids use letters, digits, `_`, `.`, `:` and `-`, at most 64 characters, unique within their list.
+Ids use letters, digits, `_`, `.`, `:` and `-`, at most 128 characters, unique within their list.
+Keep them short all the same: an edge's id need not repeat the ids of both its ends
+(`post-cancel-w-applications`, not `e-ep-post-applications-id-cancel-writes-db-applications`).
+
+A field the schema does not know is ignored, with a warning that names its JSON path
+(`edges[3].foo is not a board field and is ignored`). Read `get_board_schema` rather than
+guessing a field.
 
 ## Node kinds
 
@@ -364,7 +371,10 @@ An endpoint whose handler was read lists its `guards`: what the route runs befor
 at most 8. A guard applied to every route is listed on each endpoint, citing that one line.
 `"guards": []` says the handler was read and attaches none, drawn as "no guard found"; it does
 not say the endpoint is public, since a gateway may still guard it. Leave `guards` out when the
-handler was not read. The guard line is drawn under the endpoint's route in its row.
+handler was not read. The guard line is drawn under the endpoint's route in its row. A board that
+explains the handler starts at the handler's first line; it draws a guard only when the guard
+loads data the handler uses or its refusal is an outcome the board explains, citing the line
+that attaches it.
 
 A `reads`, `writes` or `enqueues` edge with `toRef` out of an endpoint is drawn as a small tag
 inside the endpoint's row (`writes orders`, `enqueues send-receipt`), not as an arrow; the
@@ -373,11 +383,16 @@ job's board.
 
 An endpoint whose handler has logic worth a board of its own says so with `handler`:
 `{ "shape": "sequence", "sourceIds": ["authorize-line"] }`, citing the very line that makes it
-so. Pick the shape from what the handler does: `flow` when it branches (`if`, `switch`, an error
-thrown on a condition), `state` when it changes the state of a record (`status = ...`),
-`sequence` when it calls out (an identity provider, a bank's API, a queue, a batch); when
-several hold, `sequence` before `state` before `flow`. A handler that only reads or writes one
-table with no branch gets no `handler`. `atlas check` lists an endpoint with `handler` that
+so. Pick the shape from what the handler does: `flow` when it branches for real (two outcomes
+or more the caller can tell apart, besides the 404 of its first read; an `if` that only adds a
+side task, such as cleaning up rows, and returns the same response either way is not a branch), `state` when it sets a status column with a named
+set of values (`status = 'CANCELLED'`), `sequence` when it sends a request over the network while
+it runs (an identity provider, another API, a queue, S3 `PutObject`, a cache such as Redis,
+unless the person chose to leave cache calls out); when several hold,
+`sequence` before `state` before `flow`. A handler that only reads or writes a table, with at
+most one "not found" branch, gets no `handler`. Adding or deleting a marker row (a
+`suspensions` row) is a `writes` edge, not a state change; signing a URL on the spot (an S3
+presigned URL) is a computation, not a call out. `atlas check` lists an endpoint with `handler` that
 nothing explains yet, and the viewer marks it "No flow yet".
 
 What explains an endpoint is exactly what explains an element: a node on a board that is not a
@@ -454,6 +469,13 @@ participants holds neither messages nor fragments.
   an operand it is not in.
 - **Guards** are claims: an operand with a `guard` cites the line of the condition (the `if`,
   the `for`, the `catch`). A `par` needs no guard.
+- **Questions and notes about a message**: a sequence board has only `message` edges, so a
+  `question` or `note` cannot be joined to a message with `relates`. Set `about` to the id of the
+  message it is about instead: it is drawn beside that message's row, joined by a dashed line,
+  and the viewer jumps between the two. `about` is only on a question or note of a sequence
+  board and must name a message of the board. It is not a claim, so it cites nothing. One about
+  the whole board sets none. Word the label so it stands on its own, without the message's
+  number, which changes when a message is added.
 - **Explaining an endpoint**: the participant that stands for the handler carries the
   endpoint's ref; the first message may carry it too. Only the participant counts as the
   explanation, since a message's ref, like a `toRef`, only points.
@@ -490,6 +512,12 @@ participants holds neither messages nor fragments.
       "category": "database",
       "label": "Database",
       "sourceIds": ["route"]
+    },
+    {
+      "id": "retry",
+      "kind": "question",
+      "label": "Can the customer pay again with another card, or must they start over? (Product)",
+      "about": "m4"
     }
   ],
   "edges": [

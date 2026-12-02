@@ -55,6 +55,55 @@ describe("selectedCitations", () => {
   });
 });
 
+describe("an edge's detail", () => {
+  it("shows an arrow that carries only a detail, with that detail", () => {
+    const arrow = {
+      id: "edge/m4",
+      customData: {
+        groundboard: { edgeId: "m4", kind: "message", detail: "404 BUSINESS_OFFICE_NOT_FOUND" },
+      },
+    };
+    const [result] = selectedCitations([arrow], { "edge/m4": true });
+    expect(result).toMatchObject({ edgeId: "m4", detail: "404 BUSINESS_OFFICE_NOT_FOUND" });
+  });
+});
+
+describe("a question about a message", () => {
+  const message = {
+    id: "edge/m7",
+    customData: {
+      groundboard: {
+        edgeId: "m7",
+        kind: "message",
+        number: 7,
+        sources: [{ id: "s", path: "a.ts", line: 1 }],
+      },
+    },
+  };
+  const messageLabel = { id: "edge-label/m7", text: "7. 402 Payment Required" };
+  const question = {
+    id: "node/why",
+    customData: { groundboard: { nodeId: "why", kind: "question", about: "m7" } },
+  };
+  const questionLabel = { id: "node/why/text", containerId: "node/why", text: "Why 402?" };
+  const scene = [message, messageLabel, question, questionLabel];
+
+  it("names the message a selected question is about, by number and text", () => {
+    const [result] = selectedCitations(scene, { "node/why": true });
+    expect(result).toMatchObject({
+      nodeId: "why",
+      about: "m7",
+      aboutNumber: 7,
+      aboutLabel: "7. 402 Payment Required",
+    });
+  });
+
+  it("lists the questions about a selected message", () => {
+    const [result] = selectedCitations(scene, { "edge/m7": true });
+    expect(result?.notesAbout).toEqual([{ nodeId: "why", kind: "question", label: "Why 402?" }]);
+  });
+});
+
 describe("formatLocation", () => {
   it("formats single lines and ranges", () => {
     expect(formatLocation({ id: "a", path: "a.ts", line: 3 })).toBe("a.ts:3");

@@ -9,7 +9,11 @@ export const LIMITS = {
   longText: 2000,
   /** title, question, path, group label */
   shortText: 300,
-  id: 64,
+  /**
+   * Every id: node, edge, group, fragment, operand, source and overlay key. An edge id often joins
+   * the ids of its two ends, each up to a 60-character ref slug, so 64 was too short.
+   */
+  id: 128,
   groupDepth: 4,
   /** element nesting under a screen */
   elementDepth: 8,

@@ -6,6 +6,7 @@ import type {
 } from "@groundboard/layout/types";
 import { arrow, type ExcalidrawElement, line, shape, type TextElement, text } from "./elements.ts";
 import {
+  ANCHOR_COLOR,
   FRAGMENT_COLOR,
   FRAGMENT_TAG_FILL,
   INK,
@@ -20,12 +21,14 @@ import {
  * The parts of a sequence board: participants, lifelines, messages and fragments. Element ids
  * follow the renderer's scheme: `node/<id>` for a participant and `edge/<id>` for a message,
  * with a `/<part>` suffix for what is drawn with them; `lifeline/`, `fragment/`, `fragment-tag/`,
- * `operand-guard/` and `operand-line/` for the rest. Everything a reader may select carries
+ * `operand-guard/`, `operand-line/` and `anchor/` (the line from a message to a question or a
+ * note about it) for the rest. Everything a reader may select carries
  * `customData.groundboard`; a lifeline carries none and is locked, so a click on it reaches
  * nothing and a message beside it stays easy to pick.
  */
 
 export const lifelineElementId = (id: string) => `lifeline/${id}`;
+export const anchorElementId = (nodeId: string) => `anchor/${nodeId}`;
 export const fragmentElementId = (id: string) => `fragment/${id}`;
 export const fragmentTagElementId = (id: string) => `fragment-tag/${id}`;
 export const operandGuardElementId = (id: string) => `operand-guard/${id}`;
@@ -211,6 +214,31 @@ export function renderLifelines(sequence: LaidOutSequence): ExcalidrawElement[] 
       locked: true,
     }),
   );
+}
+
+/**
+ * The line from a message to each question or note about it: thin, dashed and neutral like a
+ * `relates` edge, without an arrowhead, and locked. It names its node and message in
+ * `customData.groundboard` but carries no `edgeId`, so the viewer never takes it for an edge.
+ */
+export function renderAnchors(sequence: LaidOutSequence): ExcalidrawElement[] {
+  return (sequence.anchors ?? []).map((anchor) => {
+    const [x0, y0] = anchor.points[0] as [number, number];
+    const xs = anchor.points.map((p) => p[0]);
+    const ys = anchor.points.map((p) => p[1]);
+    return line({
+      id: anchorElementId(anchor.nodeId),
+      x: x0,
+      y: y0,
+      width: round(Math.max(...xs) - Math.min(...xs)),
+      height: round(Math.max(...ys) - Math.min(...ys)),
+      points: anchor.points.map(([x, y]) => [round(x - x0), round(y - y0)]),
+      strokeColor: ANCHOR_COLOR,
+      strokeStyle: "dashed",
+      locked: true,
+      customData: { groundboard: { anchorOf: anchor.nodeId, about: anchor.edgeId } },
+    });
+  });
 }
 
 /** A message: its arrow, unbound so it stays on its row, and its numbered label above it. */

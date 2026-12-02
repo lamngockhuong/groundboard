@@ -107,6 +107,13 @@ export const INTERACTIVE_ROLES = ["button", "link", "input", "checkbox"] as cons
 export const LAYOUT_ORIGINS = ["figma", "screenshot", "mockup", "doc", "code"] as const;
 export const DIRECTIONS = ["row", "column"] as const;
 
+/**
+ * Which way a board's layout runs: `right` (the default) or `down`, for a long chain such as a
+ * handler that checks one thing after another. A sequence board lays itself out and ignores it.
+ */
+export const BOARD_DIRECTIONS = ["right", "down"] as const;
+export type BoardDirection = (typeof BOARD_DIRECTIONS)[number];
+
 export type ElementRole = (typeof ELEMENT_ROLES)[number];
 export type LayoutOrigin = (typeof LAYOUT_ORIGINS)[number];
 
@@ -434,6 +441,11 @@ export const NodeSchema = z.object({
   /** `participant` only, required: what the participant is. */
   category: z.enum(PARTICIPANT_CATEGORIES).optional(),
   /**
+   * `question` and `note` on a sequence board only: the id of the message it is about. It is
+   * drawn beside that message's row and joined to it. Not a claim, so it cites nothing.
+   */
+  about: id.optional(),
+  /**
    * Added or worded by a person in the viewer, not checked against sources: always counted as
    * unresolved, and drawn so. A claim that is `manual` may cite nothing.
    */
@@ -457,6 +469,11 @@ export const EdgeSchema = z.object({
   toRef: atlasRef.optional(),
   kind: z.enum(EDGE_KINDS).default("flow"),
   label: longText.optional(),
+  /**
+   * What the label leaves out, shown when the edge is selected and never drawn: the error code
+   * a reply carries, the body it returns, why a transition happens.
+   */
+  detail: longText.optional(),
   sourceIds: z.array(id).max(LIMITS.sourceIdsPerNode).default([]),
   /** `references` only: the column of `from` that holds the key, and the column of `to` it names. */
   fromColumn: z.string().min(1).max(64).optional(),
@@ -536,6 +553,11 @@ export const BoardShape = z.object({
   generatedAt: z.iso.datetime({ offset: true }).optional(),
   /** Groups the board with others in the viewer's sidebar; unique, at most 10. */
   tags: BoardTagsSchema.optional(),
+  /**
+   * Which way the layout runs when the caller does not say: `right` when omitted. A direction
+   * given when rendering (`--direction`, MCP `direction`) wins over it.
+   */
+  direction: z.enum(BOARD_DIRECTIONS).optional(),
   groups: z.array(GroupSchema).max(LIMITS.groups).default([]),
   nodes: z.array(NodeSchema).min(1).max(LIMITS.nodes),
   edges: z.array(EdgeSchema).max(LIMITS.edges).default([]),

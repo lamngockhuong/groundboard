@@ -382,6 +382,8 @@ export const MESSAGE_STYLES: Record<
 
 /** Lifelines, fragment frames and the dividers between operands: neutral, at least 3:1. */
 export const LIFELINE_COLOR = MUTED;
+/** The line from a message to a question or a note about it: the colour of a `relates` edge. */
+export const ANCHOR_COLOR = MUTED;
 export const FRAGMENT_COLOR = MUTED;
 /** The fill of a fragment's kind tag. */
 export const FRAGMENT_TAG_FILL = "#f1f3f5";

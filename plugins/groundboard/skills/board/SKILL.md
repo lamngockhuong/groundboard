@@ -134,7 +134,12 @@ Pick the mode:
 - One node per claim. Every `step`, `state`, `decision`, `cause`, `rejected` and `fact` node
   cites at least one source with a quote. Keep labels short; put the rest in `detail`.
 - What the code cannot answer becomes a `question` node that names who must answer it
-  (for example "Is guest checkout allowed? (Product)"). Never invent an answer.
+  (for example "Is guest checkout allowed? (Product)"). Never invent an answer. On a flow board,
+  join the question to the node it asks about with a `relates` edge. A sequence board holds only
+  `message` edges, so there a question or note about one message sets
+  `"about": "<message id>"` and is drawn beside that message's row; one about the whole board
+  sets none. Its label stands on its own: do not lean on the message's number, which changes when
+  a message is added.
 - Make a **premise list**. The term list catches the board's words; it does not catch what the
   board never says. Walk the nodes in reading order and ask of each: what must the reader
   already accept for this node to make sense? A cause tree for "why is an order declined after
@@ -167,6 +172,14 @@ Pick the mode:
   step on the client's side that calls the endpoint only links to it with a `calls` edge whose
   `toRef` is the ref, and never carries the ref itself, or the endpoint would pass for explained
   when nothing explains its handler.
+- **Guards on a handler board.** The endpoint's guards are on its card, and the handler board
+  starts at the handler's first line. Draw a guard only when it loads data the handler uses, or
+  when its refusal is one of the outcomes the board explains; then cite the line that attaches
+  it. An interceptor that only reshapes the response is not drawn.
+- **A long chain of checks.** When the board explains a handler whose main path is a chain of
+  more than four checks, each with an error exit, set `"direction": "down"` at the top level so
+  the chain reads top to bottom. Do the same when rendering warns that the board "lays out
+  W×H px; a long chain reads better top to bottom".
 - **Updating a sequence board.** Read the board file first and keep its participants in the order
   `nodes` lists them: the reader may have reordered the columns in the viewer, and that order is
   theirs. Add a new participant at the end; keep one the code no longer has and add a
@@ -196,7 +209,8 @@ Before the first render in a session, read
 [references/lessons-from-runs.md](references/lessons-from-runs.md): the rules earlier runs taught.
 
 If the board sets any `ref`, also call `check_atlas` and fix a ref that no board defines.
-
+Without the MCP tools, that is `npx groundboard atlas check`; with many boards to check, run it
+once rather than `validate` on each file.
 
 Call `render_board` with:
 
@@ -206,6 +220,12 @@ Call `render_board` with:
 
 If the MCP tools are not available, run instead:
 `npx groundboard render .groundboard/<slug>.board.json -o .groundboard/<slug>.excalidraw --check-sources .`
+(`validate_board` is `npx groundboard validate <file...> --check-sources .`). An image for a
+reviewer is `npx groundboard png <file> --check-sources .`, so it says its sources were checked.
+
+Before writing a field newer than your MCP server may know (`direction` at the top level,
+`detail` on an edge, `about` on a question or note), check that `get_board_schema` lists it: an
+older server drops what it does not know.
 
 ### 6. Repair, at most 3 rounds
 

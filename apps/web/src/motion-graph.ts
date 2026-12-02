@@ -201,6 +201,9 @@ export function readMotionGraph(
       if (from !== null && nodeById.has(from)) return { kind: "node", id: from };
       return null;
     }
+    // The dashed line from a note or question to the message it is about shows with the note.
+    const anchorOf = str(data?.anchorOf);
+    if (anchorOf !== null && nodeById.has(anchorOf)) return { kind: "node", id: anchorOf };
     // A part of a fragment shows with the first message of its operand.
     const first = str(data?.firstMessage);
     if (first !== null && arrowById.has(first)) return { kind: "edge", id: first };

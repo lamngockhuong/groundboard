@@ -166,6 +166,22 @@ describe("parseBoard", () => {
     expectOneIssue(b, "nodes[0].label", /longer than 2000 characters/);
   });
 
+  test("accepts an edge id of 100 characters and refuses one of 129", () => {
+    const b = base();
+    b.edges[0].id = `e-${"x".repeat(98)}`;
+    expect(issuesOf(b)).toEqual([]);
+    b.edges[0].id = "e".repeat(LIMITS.id + 1);
+    expectOneIssue(b, "edges[0].id", /longer than 128 characters/);
+  });
+
+  test("keeps the detail of an edge", () => {
+    const b = base();
+    b.edges[0].detail = "404 BUSINESS_OFFICE_NOT_FOUND when the office is gone";
+    const result = parseBoard(b);
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.value.edges[0]?.detail).toMatch(/NOT_FOUND/);
+  });
+
   test("rejects an unknown schemaVersion", () => {
     const b = base();
     b.schemaVersion = 2;

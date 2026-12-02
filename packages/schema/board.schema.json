@@ -45,6 +45,13 @@
         "pattern": "^\\S(?:[^\\u0000-\\u001f\\u007f]*\\S)?$"
       }
     },
+    "direction": {
+      "type": "string",
+      "enum": [
+        "right",
+        "down"
+      ]
+    },
     "groups": {
       "default": [],
       "maxItems": 50,
@@ -55,7 +62,7 @@
           "id": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 64,
+            "maxLength": 128,
             "pattern": "^[A-Za-z0-9_.:-]+$"
           },
           "label": {
@@ -66,7 +73,7 @@
           "parentId": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 64,
+            "maxLength": 128,
             "pattern": "^[A-Za-z0-9_.:-]+$"
           }
         },
@@ -86,7 +93,7 @@
           "id": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 64,
+            "maxLength": 128,
             "pattern": "^[A-Za-z0-9_.:-]+$"
           },
           "kind": {
@@ -121,7 +128,7 @@
           "groupId": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 64,
+            "maxLength": 128,
             "pattern": "^[A-Za-z0-9_.:-]+$"
           },
           "sourceIds": {
@@ -131,7 +138,7 @@
             "items": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 64,
+              "maxLength": 128,
               "pattern": "^[A-Za-z0-9_.:-]+$"
             }
           },
@@ -141,7 +148,7 @@
           "parentId": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 64,
+            "maxLength": 128,
             "pattern": "^[A-Za-z0-9_.:-]+$"
           },
           "role": {
@@ -195,7 +202,7 @@
           "stateOf": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 64,
+            "maxLength": 128,
             "pattern": "^[A-Za-z0-9_.:-]+$"
           },
           "layout": {
@@ -250,7 +257,7 @@
                   "items": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 64,
+                    "maxLength": 128,
                     "pattern": "^[A-Za-z0-9_.:-]+$"
                   }
                 }
@@ -278,7 +285,7 @@
                 "items": {
                   "type": "string",
                   "minLength": 1,
-                  "maxLength": 64,
+                  "maxLength": 128,
                   "pattern": "^[A-Za-z0-9_.:-]+$"
                 }
               }
@@ -332,7 +339,7 @@
                   "items": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 64,
+                    "maxLength": 128,
                     "pattern": "^[A-Za-z0-9_.:-]+$"
                   }
                 }
@@ -407,6 +414,12 @@
               "queue"
             ]
           },
+          "about": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9_.:-]+$"
+          },
           "manual": {
             "type": "boolean",
             "const": true
@@ -417,7 +430,7 @@
             "items": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 64,
+              "maxLength": 128,
               "pattern": "^[A-Za-z0-9_.:-]+$"
             }
           }
@@ -439,19 +452,19 @@
           "id": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 64,
+            "maxLength": 128,
             "pattern": "^[A-Za-z0-9_.:-]+$"
           },
           "from": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 64,
+            "maxLength": 128,
             "pattern": "^[A-Za-z0-9_.:-]+$"
           },
           "to": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 64,
+            "maxLength": 128,
             "pattern": "^[A-Za-z0-9_.:-]+$"
           },
           "toRef": {
@@ -479,6 +492,10 @@
             "type": "string",
             "maxLength": 2000
           },
+          "detail": {
+            "type": "string",
+            "maxLength": 2000
+          },
           "sourceIds": {
             "default": [],
             "maxItems": 50,
@@ -486,7 +503,7 @@
             "items": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 64,
+              "maxLength": 128,
               "pattern": "^[A-Za-z0-9_.:-]+$"
             }
           },
@@ -520,7 +537,7 @@
           "operandId": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 64,
+            "maxLength": 128,
             "pattern": "^[A-Za-z0-9_.:-]+$"
           },
           "ref": {
@@ -536,7 +553,7 @@
             "items": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 64,
+              "maxLength": 128,
               "pattern": "^[A-Za-z0-9_.:-]+$"
             }
           }
@@ -559,7 +576,7 @@
               "id": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 64,
+                "maxLength": 128,
                 "pattern": "^[A-Za-z0-9_.:-]+$"
               },
               "kind": {
@@ -599,7 +616,7 @@
               "id": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 64,
+                "maxLength": 128,
                 "pattern": "^[A-Za-z0-9_.:-]+$"
               },
               "kind": {
@@ -628,7 +645,7 @@
               "id": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 64,
+                "maxLength": 128,
                 "pattern": "^[A-Za-z0-9_.:-]+$"
               },
               "kind": {
@@ -670,7 +687,7 @@
               "id": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 64,
+                "maxLength": 128,
                 "pattern": "^[A-Za-z0-9_.:-]+$"
               },
               "kind": {
@@ -708,7 +725,7 @@
               "id": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 64,
+                "maxLength": 128,
                 "pattern": "^[A-Za-z0-9_.:-]+$"
               },
               "kind": {
@@ -744,7 +761,7 @@
           "id": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 64,
+            "maxLength": 128,
             "pattern": "^[A-Za-z0-9_.:-]+$"
           },
           "kind": {
@@ -765,7 +782,7 @@
           "parentOperandId": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 64,
+            "maxLength": 128,
             "pattern": "^[A-Za-z0-9_.:-]+$"
           },
           "operands": {
@@ -778,7 +795,7 @@
                 "id": {
                   "type": "string",
                   "minLength": 1,
-                  "maxLength": 64,
+                  "maxLength": 128,
                   "pattern": "^[A-Za-z0-9_.:-]+$"
                 },
                 "guard": {
@@ -793,7 +810,7 @@
                   "items": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 64,
+                    "maxLength": 128,
                     "pattern": "^[A-Za-z0-9_.:-]+$"
                   }
                 },
@@ -807,7 +824,7 @@
                   "items": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 64,
+                    "maxLength": 128,
                     "pattern": "^[A-Za-z0-9_.:-]+$"
                   }
                 }

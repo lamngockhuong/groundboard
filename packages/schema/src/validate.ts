@@ -136,6 +136,7 @@ const NODE_FIELD_KINDS: ReadonlyArray<[keyof BoardNode, ReadonlyArray<string>]> 
   ["layouts", ["screen"]],
   ["width", ["screen", "element"]],
   ["category", ["participant"]],
+  ["about", ["question", "note"]],
 ];
 
 /**

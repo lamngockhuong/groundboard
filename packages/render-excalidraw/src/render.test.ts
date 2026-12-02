@@ -130,6 +130,24 @@ describe.each(exampleNames)("renderExcalidraw(%s)", (name) => {
   });
 });
 
+describe("an edge's detail", () => {
+  test("is carried in the arrow's data and never drawn", async () => {
+    const board = loadBoard("checkout-flow");
+    const edge = board.edges[0] as (typeof board.edges)[number];
+    edge.detail = "Refused when the cart is empty";
+    const scene = renderExcalidraw(await layoutBoard(board), board);
+    const arrow = byId(scene.elements).get(`edge/${edge.id}`);
+    expect(arrow?.customData?.groundboard).toMatchObject({
+      edgeId: edge.id,
+      detail: "Refused when the cart is empty",
+    });
+    const drawn = scene.elements.filter(
+      (e) => e.type === "text" && (e as TextElement).text.includes("Refused when"),
+    );
+    expect(drawn).toEqual([]);
+  });
+});
+
 describe("links and status", () => {
   test("builds a blob link only when repo url and commit exist", () => {
     const source = { id: "s", kind: "code" as const, path: "src/a b#c.ts", line: 4, endLine: 6 };

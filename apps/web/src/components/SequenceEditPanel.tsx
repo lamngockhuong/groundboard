@@ -18,6 +18,7 @@ import {
   removeMessage,
   removeParticipant,
   type SequenceEditResult,
+  setAbout,
   setFragmentKind,
   setMessage,
   setOperandGuard,
@@ -163,6 +164,13 @@ function removedBy(result: SequenceEditResult): string | null {
       return guard ? `${f.kind} [${guard}]` : f.kind;
     })
     .join(", ");
+}
+
+/** The notes and questions an edit would leave about no message, by label; null when none. */
+function unanchoredLabels(result: SequenceEditResult, byId: Map<string, Item>): string | null {
+  const ids = result.ok ? (result.unanchored ?? []) : [];
+  if (ids.length === 0) return null;
+  return ids.map((id) => str(byId.get(id)?.label) || id).join(", ");
 }
 
 /** A form that adds a message: who sends it to whom, its label and how it is sent. */
@@ -329,6 +337,12 @@ export function SequenceEditPanel({ board, selection, apply }: Props) {
   );
   const message =
     pickedMessages.length === 1 && selection.nodes.length === 0 ? pickedMessages[0] : undefined;
+  // A question or a note: the message it is about.
+  const side =
+    selection.nodes.length === 1 && selection.edges.length === 0
+      ? byId.get(selection.nodes[0] as string)
+      : undefined;
+  const annotation = side?.kind === "question" || side?.kind === "note" ? side : undefined;
   // An operand picked from the panel, for the keyboard: the canvas cannot focus a frame.
   const selectionKey = JSON.stringify(selection);
   const [pickedOperand, setPickedOperand] = useState<{ key: string; id: string } | null>(null);
@@ -429,7 +443,15 @@ export function SequenceEditPanel({ board, selection, apply }: Props) {
             className="danger"
             onClick={() => {
               const count = participantRemoval(board, str(participant.id)).length;
-              if (window.confirm(tn("sequenceEdit.removeParticipantConfirm", count))) {
+              const dry = removeParticipant(board, str(participant.id));
+              const notes = unanchoredLabels(dry, byId);
+              const question = [
+                notes ? t("sequenceEdit.removeMessageUnanchors", { notes }) : null,
+                tn("sequenceEdit.removeParticipantConfirm", count),
+              ]
+                .filter(Boolean)
+                .join("\n");
+              if (window.confirm(question)) {
                 void apply((b) => removeParticipant(b, str(participant.id)));
               }
             }}
@@ -558,18 +580,48 @@ export function SequenceEditPanel({ board, selection, apply }: Props) {
             type="button"
             className="danger"
             onClick={() => {
-              const removed = removedBy(removeMessage(board, str(message.id)));
-              if (
-                removed &&
-                !window.confirm(t("sequenceEdit.removeMessageConfirm", { fragments: removed }))
-              ) {
-                return;
+              const dry = removeMessage(board, str(message.id));
+              const removed = removedBy(dry);
+              const notes = unanchoredLabels(dry, byId);
+              if (removed || notes) {
+                const question = [
+                  removed ? t("sequenceEdit.removeMessageConfirm", { fragments: removed }) : null,
+                  notes ? t("sequenceEdit.removeMessageUnanchors", { notes }) : null,
+                  t("sequenceEdit.removeAnyway"),
+                ]
+                  .filter(Boolean)
+                  .join("\n");
+                if (!window.confirm(question)) return;
               }
               void apply((b) => removeMessage(b, str(message.id)));
             }}
           >
             {t("sequenceEdit.removeMessage")}
           </button>
+        </section>
+      ) : null}
+
+      {annotation ? (
+        <section
+          className="edit-section"
+          aria-label={t(`nodeKind.${str(annotation.kind) as "note"}`)}
+        >
+          <Choice
+            label={t("sequenceEdit.about")}
+            value={str(annotation.about)}
+            options={[
+              { value: "", label: t("sequenceEdit.aboutNone") },
+              ...edges
+                .filter((e) => e.kind === "message")
+                .map((e, i) => ({
+                  value: str(e.id),
+                  label: `${i + 1}. ${str(e.label) || str(e.id)}`,
+                })),
+            ]}
+            onChange={(value) =>
+              void apply((b) => setAbout(b, str(annotation.id), value === "" ? undefined : value))
+            }
+          />
         </section>
       ) : null}
 
@@ -624,7 +676,7 @@ export function SequenceEditPanel({ board, selection, apply }: Props) {
         </section>
       ) : null}
 
-      {!participant && !pair && !message && pickedMessages.length < 2 && !operand ? (
+      {!participant && !pair && !message && !annotation && pickedMessages.length < 2 && !operand ? (
         <section className="edit-section">
           <AddParticipantForm
             title={t("sequenceEdit.addParticipant")}
