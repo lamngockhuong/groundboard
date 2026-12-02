@@ -7,7 +7,7 @@ export const validateHelp = `Usage: groundboard validate <board.json...> [option
 
 Check one or more boards against the schema and, optionally, their citations against the files.
 With several files, each is checked even when an earlier one fails, and the exit code is the
-worst of them. To check a whole atlas, with the refs between its boards, run
+highest of theirs: 3 when any board is invalid, else 2 or 1 when a file could not be read. To check a whole atlas, with the refs between its boards, run
 "groundboard atlas check" instead.
 
 Options:
@@ -64,11 +64,14 @@ export async function validateCommand(args: string[], io: CliIO): Promise<number
     try {
       report = await check(input);
     } catch (error) {
-      if (!(error instanceof CliError)) throw error;
-      exit = Math.max(exit, error.exitCode);
-      const issues = [{ path: "", message: error.message }];
+      // Any failure on one file, not only a CliError (a file system error while checking its
+      // sources, say), is reported for that file and counts as I/O; the next file is still checked.
+      const code = error instanceof CliError ? error.exitCode : EXIT.io;
+      const message = error instanceof Error ? error.message : String(error);
+      exit = Math.max(exit, code);
+      const issues = [{ path: "", message }];
       reports.push({ file: input, ok: false, issues, warnings: [], sourcesChecked: null });
-      if (!values.json) io.stderr(`${input}: ${error.message}\n`);
+      if (!values.json) io.stderr(`${input}: ${message}\n`);
       continue;
     }
     if (!report.ok) exit = Math.max(exit, EXIT.invalid);
