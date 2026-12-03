@@ -6,6 +6,7 @@ import type { RenderFn } from "./mcp/tools.ts";
 import { readOverlayFile } from "./overlay-file.ts";
 import { renderBoard } from "./pipeline.ts";
 import type { ReferenceOptions } from "./references.ts";
+import { listTranslationFiles, readTranslationFiles } from "./translation-file.ts";
 
 export interface AtlasBoardOptions {
   /**
@@ -15,27 +16,39 @@ export interface AtlasBoardOptions {
   references?: boolean | Pick<ReferenceOptions, "maxImageBytes" | "maxBoardBytes">;
   /** Lays the board out; defaults to the in-process pipeline. */
   render?: RenderFn;
+  /**
+   * Draw the board's translations (`<slug>.<lang>.json`) as patches of its scene. `false` leaves
+   * the patches out, though the files still ride along in `translationFiles`.
+   */
+  translations?: boolean;
+}
+
+/** The files beside a board, as read: its layout overlay and its translations by language. */
+interface BesideFiles {
+  overlay?: string;
+  /** Present only when the board has at least one valid translation. */
+  translationFiles?: Record<string, string>;
 }
 
 /** One atlas board as `GET /api/atlas/boards/:slug` returns it, with its HTTP status. */
 export type AtlasBoardResponse =
-  | { status: 200; body: Record<string, unknown>; source: string; overlay?: string }
+  | ({ status: 200; body: Record<string, unknown>; source: string } & BesideFiles)
   | { status: 404; body: { error: string } }
-  | {
+  | ({
       status: 422;
       body: { status: "invalid"; issues: unknown[]; warnings?: string[] };
       source: string;
-      overlay?: string;
-    };
+    } & BesideFiles);
 
 /**
  * Reads `<slug>.board.json` from the atlas directory `dir` (a real path, never through a
  * symlink), checks its sources against `root` and renders it, stale or not. The server's board
  * route and `groundboard export` both build their JSON here, so the two never differ. The slug
  * must already match `BOARD_SLUG`. Each response but a 404 carries `source`, the board file as
- * read, and `overlay`, the layout overlay beside it when there is a valid one, which the export
- * embeds beside the rendered board. The overlay is applied; an invalid one is left out with a
- * warning.
+ * read, `overlay`, the layout overlay beside it when there is a valid one, and
+ * `translationFiles`, its valid `<slug>.<lang>.json` files, which the export embeds beside the
+ * rendered board. The overlay is applied and each translation drawn as a patch of the scene
+ * (`body.translations`); an invalid file is left out with a warning.
  */
 export async function renderAtlasBoard(
   dir: string,
@@ -52,7 +65,17 @@ export async function renderAtlasBoard(
   );
   if (!read.ok) return { status: 404, body: { error: "no such board" } };
   const overlay = await readOverlayFile(dir, slug);
-  const overlayText = overlay.status === "ok" ? { overlay: overlay.text } : {};
+  const translationRead = await readTranslationFiles(
+    dir,
+    slug,
+    (await listTranslationFiles(dir)).get(slug) ?? [],
+  );
+  const beside: BesideFiles = {
+    ...(overlay.status === "ok" ? { overlay: overlay.text } : {}),
+    ...(translationRead.files.length > 0
+      ? { translationFiles: Object.fromEntries(translationRead.files.map((f) => [f.lang, f.text])) }
+      : {}),
+  };
   let input: unknown;
   try {
     input = JSON.parse(read.text);
@@ -61,13 +84,16 @@ export async function renderAtlasBoard(
       status: 422,
       body: { status: "invalid", issues: [{ path: "", message: "the board is not valid JSON" }] },
       source: read.text,
-      ...overlayText,
+      ...beside,
     };
   }
   const references = options.references ?? true;
   const render = options.render ?? renderBoard;
   const result = await render(input, {
     ...(overlay.status === "ok" ? { overlay: overlay.overlay } : {}),
+    ...(translationRead.files.length > 0 && options.translations !== false
+      ? { translations: translationRead.files.map((f) => f.translation) }
+      : {}),
     checkSourcesRoot: root,
     onStaleSources: "render",
     ...(references
@@ -85,7 +111,7 @@ export async function renderAtlasBoard(
       status: 422,
       body: { status: "invalid", issues: result.issues, warnings: result.warnings },
       source: read.text,
-      ...overlayText,
+      ...beside,
     };
   }
   const sources = (input as { sources?: Array<{ id?: unknown }> }).sources ?? [];
@@ -94,12 +120,16 @@ export async function renderAtlasBoard(
     body: {
       scene: result.scene,
       status: result.stale ? "stale" : "ok",
-      warnings:
-        overlay.status === "invalid" ? [...result.warnings, overlay.warning] : result.warnings,
+      warnings: [
+        ...result.warnings,
+        ...(overlay.status === "invalid" ? [overlay.warning] : []),
+        ...translationRead.warnings,
+      ],
       staleSourceIds: staleSourceIds(result.staleIssues ?? [], sources),
       ...(result.references ? { references: result.references } : {}),
+      ...(result.translations ? { translations: result.translations } : {}),
     },
     source: read.text,
-    ...overlayText,
+    ...beside,
   };
 }

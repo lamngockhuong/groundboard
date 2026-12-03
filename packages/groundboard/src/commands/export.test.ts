@@ -13,8 +13,15 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { FIGMA_CACHE_DIR } from "@groundboard/schema";
+import {
+  buildTranslation,
+  FIGMA_CACHE_DIR,
+  parseBoard,
+  sourceHash,
+  translatableTexts,
+} from "@groundboard/schema";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { renderAtlasBoard } from "../atlas-board.ts";
 import { createApp } from "../server/app.ts";
 import { resolveAtlasPaths } from "./atlas.ts";
 import {
@@ -101,9 +108,9 @@ async function compareWithServer(dir: string, root: string, out: string): Promis
   const slugs: string[] = index.boards.map((b: { slug: string }) => b.slug);
   for (const slug of slugs) {
     const served = await get(`/api/atlas/boards/${slug}`);
-    // Beside what the server answers, the export carries the board file and its layout overlay
-    // as written.
-    const { source, overlay, ...exportedBoard } = readJson(
+    // Beside what the server answers, the export carries the board file, its layout overlay and
+    // its translations as written.
+    const { source, overlay, translationFiles, ...exportedBoard } = readJson(
       path.join(out, "data", "boards", `${slug}.json`),
     );
     expect(exportedBoard, slug).toEqual(await served.json());
@@ -113,6 +120,20 @@ async function compareWithServer(dir: string, root: string, out: string): Promis
       existsSync(overlayFile) ? readFileSync(overlayFile, "utf8") : undefined,
     );
     expect(source, slug).toBe(await (await get(`/api/atlas/boards/${slug}/source`)).text());
+    const langs = readdirSync(dir).flatMap((name) => {
+      const match = /^(.+)\.([a-z]{2,3}(?:-[A-Z]{2})?)\.json$/.exec(name);
+      return match?.[1] === slug ? [match[2] as string] : [];
+    });
+    expect(translationFiles, slug).toEqual(
+      langs.length === 0
+        ? undefined
+        : Object.fromEntries(
+            langs.map((lang) => [
+              lang,
+              readFileSync(path.join(dir, `${slug}.${lang}.json`), "utf8"),
+            ]),
+          ),
+    );
   }
   await close();
   return slugs;
@@ -189,6 +210,96 @@ describe("groundboard export", () => {
       () => {},
     );
     expect(skipped.cjkFonts).toEqual({ written: 0, total: 3 });
+  }, 60_000);
+
+  test("carries each translation as a patch, the same as the server, with the font its text needs", async () => {
+    const web = fakeViewer(path.join(base, "web-ja"));
+    writeFileSync(path.join(web, "fonts", "Xiaolai", "kana.woff2"), "k");
+    writeFileSync(
+      path.join(web, "fonts", "xiaolai-ranges.json"),
+      JSON.stringify({ "a.woff2": "U+4e00-4e2f", "kana.woff2": "U+3040-309f,U+30a0-30ff" }),
+    );
+    const root = path.join(base, "ja");
+    const dir = path.join(root, ".groundboard");
+    cpSync(path.join(figmaRoot, ".groundboard"), dir, { recursive: true });
+    const parsed = parseBoard(readJson(path.join(dir, "web--users.board.json")));
+    if (!parsed.ok) throw new Error("the fixture board is invalid");
+    const entries = new Map<string, { text: string; from: string }>();
+    for (const item of translatableTexts(parsed.value)) {
+      entries.set(item.key, { text: `カ ${item.text}`, from: await sourceHash(item.text) });
+    }
+    writeFileSync(
+      path.join(dir, "web--users.ja.json"),
+      `${JSON.stringify(buildTranslation(parsed.value, "ja", entries), null, 2)}\n`,
+    );
+
+    const out = path.join(base, "ja-out");
+    const summary = await exportAtlas({ dir, root, out, webRoot: web }, () => {});
+    await compareWithServer(dir, root, out);
+    const exported = readJson(path.join(out, "data", "boards", "web--users.json"));
+    expect(exported.warnings).toEqual([]);
+    expect(exported.translations.ja.elements.length).toBeGreaterThan(0);
+    expect(exported.translations.ja.coverage.fresh).toBe(entries.size);
+    const index = readJson(path.join(out, "data", "atlas.json"));
+    expect(index.languages).toEqual(["ja"]);
+    // The kana of the translation pick their font file; no file is added for the translation.
+    expect(readdirSync(path.join(out, "fonts", "Xiaolai"))).toContain("kana.woff2");
+    const plain = await exportAtlas(
+      {
+        dir: path.join(figmaRoot, ".groundboard"),
+        root: figmaRoot,
+        out: path.join(base, "ja-plain"),
+        webRoot: web,
+      },
+      () => {},
+    );
+    // Only font files differ: the translation itself rides inside the board's JSON.
+    expect(summary.files - summary.cjkFonts.written).toBe(plain.files - plain.cjkFonts.written);
+  }, 60_000);
+
+  test("a board too large with its translations drawn is exported without the patches", async () => {
+    const root = path.join(base, "ja-big");
+    const dir = path.join(root, ".groundboard");
+    cpSync(path.join(figmaRoot, ".groundboard"), dir, { recursive: true });
+    const parsed = parseBoard(readJson(path.join(dir, "web--users.board.json")));
+    if (!parsed.ok) throw new Error("the fixture board is invalid");
+    const entries = new Map<string, { text: string; from: string }>();
+    for (const item of translatableTexts(parsed.value)) {
+      entries.set(item.key, { text: `カ ${item.text}`, from: await sourceHash(item.text) });
+    }
+    writeFileSync(
+      path.join(dir, "web--users.ja.json"),
+      JSON.stringify(buildTranslation(parsed.value, "ja", entries)),
+    );
+    /** The bytes of the board's exported JSON, with or without its patches drawn. */
+    const size = async (translations: boolean) => {
+      const r = await renderAtlasBoard(dir, root, "web--users", {
+        references: false,
+        translations,
+      });
+      if (r.status !== 200) throw new Error("the fixture board did not render");
+      const { source, translationFiles } = r;
+      return Buffer.byteLength(JSON.stringify({ ...r.body, source, translationFiles }));
+    };
+    const without = await size(false);
+    const withPatch = await size(true);
+    expect(withPatch).toBeGreaterThan(without);
+    const warnings: string[] = [];
+    await exportAtlas(
+      {
+        dir,
+        root,
+        out: path.join(base, "ja-big-out"),
+        webRoot,
+        references: false,
+        maxFileBytes: Math.floor((without + withPatch) / 2),
+      },
+      (line) => warnings.push(line),
+    );
+    const exported = readJson(path.join(base, "ja-big-out", "data", "boards", "web--users.json"));
+    expect(exported.translations).toBeUndefined();
+    expect(Object.keys(exported.translationFiles)).toEqual(["ja"]);
+    expect(warnings.join("")).toContain("exported without them, so it shows in its own language");
   }, 60_000);
 
   test("an atlas directory that is a symlink out of the root is accepted", async () => {

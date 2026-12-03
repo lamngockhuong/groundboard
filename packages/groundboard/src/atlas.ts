@@ -15,6 +15,7 @@ import {
   type LayoutOrigin,
   lintBoardText,
   lintOverlayText,
+  lintTranslationText,
   lintUnknownFields,
   missingFlowRefs,
   type NodeKind,
@@ -22,6 +23,8 @@ import {
   parseBoard,
   refProblems,
   refsOf,
+  resolveTranslation,
+  type TranslationCoverage,
   unlinkedFlowElements,
 } from "@groundboard/schema";
 import { checkSources } from "./check-sources.ts";
@@ -32,6 +35,11 @@ import {
   readConfined,
 } from "./fs-confined.ts";
 import { listOverlaySlugs, OVERLAY_FILE_SUFFIX, readOverlayFile } from "./overlay-file.ts";
+import {
+  listTranslationFiles,
+  readTranslationFiles,
+  translationFileName,
+} from "./translation-file.ts";
 
 /**
  * Tells atlases apart on one origin, so the viewer keeps each one's drafts apart: a hash of the
@@ -56,6 +64,8 @@ export const MAX_SPEC_ONLY_PATHS = 50;
 export const MAX_REQUIRE_PATHS = 10;
 /** Most refs or elements a missing-flow warning lists. */
 export const MAX_MISSING_FLOW_REFS = 5;
+/** Most keys a warning about stale or orphaned translations lists. */
+export const MAX_TRANSLATION_KEYS = 5;
 
 export type { AtlasBoardKind };
 /** The least grounding every claim must have: code, or at least a specification. */
@@ -79,6 +89,13 @@ export interface AtlasBoardEntry {
   layoutFrom: LayoutOrigin[];
   /** The board's tags, in the order it lists them; empty when it has none or is invalid. */
   tags: string[];
+  /** The language the board is written in, when it says. */
+  lang?: string;
+  /**
+   * The board's valid translations, by language: how much of each is current, and the title in
+   * that language when its translation is current. Absent when it has none.
+   */
+  translations?: Record<string, { title?: string; coverage: TranslationCoverage }>;
   /** A flow board drawn as a sequence diagram (it has participants). */
   sequence?: true;
   /** How many claims (screens, interactive elements, grounded nodes, navigates edges) sit at each grounding. */
@@ -107,7 +124,14 @@ export interface AtlasRef {
    * shared layout (`layout: true`).
    */
   definedIn: Array<
-    AtlasPlace & { kind: NodeKind; label?: string; role?: ElementRole; layout?: true }
+    AtlasPlace & {
+      kind: NodeKind;
+      label?: string;
+      /** `label` in each language a current translation gives it in. */
+      labels?: Record<string, string>;
+      role?: ElementRole;
+      layout?: true;
+    }
   >;
   /**
    * Nodes that carry the ref without defining it (an element of a shared layout among them),
@@ -130,6 +154,8 @@ export interface AtlasIndex {
   problems: Issue[];
   /** Things worth a look that are not problems: an overlay with no board. Absent when none. */
   warnings?: string[];
+  /** Languages at least one board has a valid translation into, sorted. */
+  languages: string[];
 }
 
 export interface BuildAtlasOptions {
@@ -160,6 +186,10 @@ function identities(board: Board): { nodes: Set<string>; edges: Set<string>; ref
 }
 
 const listed = (values: string[]) => values.map((v) => `\`${v}\``).join(", ");
+
+/** The first few keys of a list, and how many more there are. */
+const firstFewKeys = (keys: string[]) =>
+  `${keys.slice(0, MAX_TRANSLATION_KEYS).join(", ")}${keys.length > MAX_TRANSLATION_KEYS ? `, and ${keys.length - MAX_TRANSLATION_KEYS} more` : ""}`;
 
 /** A shortened list followed by how many were left out, if any. */
 const firstFew = (shown: string, total: number) =>
@@ -236,6 +266,8 @@ export async function buildAtlas(
   const parsedBoards = new Map<string, Board>();
   /** Elements that call an API or change state but carry no ref, as `slug (node id)`. */
   const unlinked: string[] = [];
+  const translationLangs = await listTranslationFiles(realDir);
+  const languages = new Set<string>();
 
   for (const slug of slugs) {
     const invalid = (issues: Issue[], title = slug): AtlasBoardEntry => ({
@@ -300,6 +332,46 @@ export async function buildAtlas(
         : overlay.status === "ok"
           ? [...overlayOrphans(board, overlay.overlay), ...lintOverlayText(overlay.overlay)]
           : [];
+    const translated = await readTranslationFiles(realDir, slug, translationLangs.get(slug) ?? []);
+    const translationWarnings = [...translated.warnings];
+    const translations: NonNullable<AtlasBoardEntry["translations"]> = {};
+    /** Each node's label in every language a current translation gives it in. */
+    const labels = new Map<string, Record<string, string>>();
+    if (translated.files.length > 0 && board.lang === undefined) {
+      translationWarnings.push(
+        `${slug}${BOARD_FILE_SUFFIX} has translations but does not say its own language; set "lang", e.g. groundboard translate set-lang <lang>`,
+      );
+    }
+    for (const { lang, translation } of translated.files) {
+      const name = translationFileName(slug, lang);
+      const resolved = await resolveTranslation(board, translation);
+      languages.add(lang);
+      translations[lang] = {
+        ...(resolved.states["board.title"] === "fresh"
+          ? { title: resolved.texts["board.title"] as string }
+          : {}),
+        coverage: resolved.coverage,
+      };
+      for (const node of board.nodes) {
+        if (resolved.states[`nodes.${node.id}.label`] !== "fresh") continue;
+        const text = resolved.texts[`nodes.${node.id}.label`] as string;
+        labels.set(node.id, { ...labels.get(node.id), [lang]: text });
+      }
+      if (lang === board.lang) {
+        translationWarnings.push(`${name} translates the board into the language it is written in`);
+      }
+      if (resolved.staleKeys.length > 0) {
+        translationWarnings.push(
+          `${name}: ${resolved.staleKeys.length} translation(s) out of date, the board's text changed since: ${firstFewKeys(resolved.staleKeys)}; see groundboard translate pending`,
+        );
+      }
+      if (resolved.orphans.length > 0) {
+        translationWarnings.push(
+          `${name}: ${resolved.orphans.length} translation(s) of text the board no longer has: ${firstFewKeys(resolved.orphans)}; groundboard translate merge drops them`,
+        );
+      }
+      translationWarnings.push(...lintTranslationText(translation).map((w) => `${name}: ${w}`));
+    }
     boards.push({
       slug,
       title: board.title,
@@ -307,10 +379,17 @@ export async function buildAtlas(
       status: checked.issues.length > 0 ? "stale" : "ok",
       issues: checked.issues,
       staleSourceIds: staleSourceIds(checked.issues, board.sources),
-      warnings: [...lintUnknownFields(json), ...lintBoardText(board), ...overlayWarnings],
+      warnings: [
+        ...lintUnknownFields(json),
+        ...lintBoardText(board),
+        ...overlayWarnings,
+        ...translationWarnings,
+      ],
       uncheckedSources: board.sources.filter((s) => !isCheckable(s)).length,
       layoutFrom,
       tags: board.tags ?? [],
+      ...(board.lang !== undefined ? { lang: board.lang } : {}),
+      ...(Object.keys(translations).length > 0 ? { translations } : {}),
       ...(isSequenceBoard(board) ? { sequence: true as const } : {}),
       grounding: countGrounding(claims),
       specOnly: specOnly.slice(0, MAX_SPEC_ONLY_PATHS),
@@ -341,6 +420,9 @@ export async function buildAtlas(
         nodeId: place.nodeId,
         kind: place.kind as NodeKind,
         ...(place.label !== undefined ? { label: place.label } : {}),
+        ...(place.label !== undefined && labels.has(place.nodeId)
+          ? { labels: labels.get(place.nodeId) as Record<string, string> }
+          : {}),
         ...(place.role !== undefined ? { role: place.role } : {}),
         ...(place.layout ? { layout: true as const } : {}),
       });
@@ -399,8 +481,22 @@ export async function buildAtlas(
       .filter((slug) => !slugSet.has(slug))
       .map((slug) => `${slug}${OVERLAY_FILE_SUFFIX} has no ${slug}${BOARD_FILE_SUFFIX} beside it`),
   );
+  for (const [slug, langs] of translationLangs) {
+    if (slugSet.has(slug)) continue;
+    for (const lang of langs) {
+      warnings.push(
+        `${translationFileName(slug, lang)} has no ${slug}${BOARD_FILE_SUFFIX} beside it`,
+      );
+    }
+  }
 
-  return { boards, refs: sorted, problems, ...(warnings.length > 0 ? { warnings } : {}) };
+  return {
+    boards,
+    refs: sorted,
+    problems,
+    ...(warnings.length > 0 ? { warnings } : {}),
+    languages: [...languages].sort(),
+  };
 }
 
 /**

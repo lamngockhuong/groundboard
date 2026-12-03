@@ -1,14 +1,18 @@
 import {
   applyOverlay,
+  boardWordsFor,
   type Direction,
   type LaidOutBoard,
   layoutBoard,
   layoutInWorker,
   type PlacedNote,
+  type TextOverflow,
 } from "@groundboard/layout";
 import {
   type ExcalidrawScene,
+  type RenderOptions,
   renderExcalidraw,
+  renderTranslation,
   type SourcesChecked,
 } from "@groundboard/render-excalidraw";
 import {
@@ -19,6 +23,9 @@ import {
   lintUnknownFields,
   parseBoard,
   parseOverlay,
+  resolveTranslation,
+  type Translation,
+  type TranslationCoverage,
 } from "@groundboard/schema";
 import { checkSources } from "./check-sources.ts";
 import {
@@ -55,6 +62,20 @@ export interface RenderBoardOptions {
    * One that fails its schema is left out with a warning; the board still renders.
    */
   overlay?: unknown;
+  /**
+   * The board's translations, already read and parsed, at most one per language. Each is drawn
+   * into the source's layout as a patch of the source scene; layout still runs once.
+   */
+  translations?: readonly Translation[];
+}
+
+/** One translation of a rendered board: a patch of its scene, and how much of it is current. */
+export interface RenderedTranslation {
+  /** Elements to put in place of the source scene's elements of the same id. */
+  elements: ExcalidrawScene["elements"];
+  coverage: TranslationCoverage;
+  /** Translated texts that do not fit the room their source had. */
+  overflow: TextOverflow[];
 }
 
 export interface RenderBoardResult {
@@ -71,6 +92,8 @@ export interface RenderBoardResult {
   staleIssues?: Issue[];
   /** With `references`: frames that cite a Figma frame, and how many of them were drawn. */
   references?: ReferenceCount;
+  /** With `translations`: each one drawn, by language. Absent when none was given. */
+  translations?: Record<string, RenderedTranslation>;
 }
 
 export const SOURCES_NOT_CHECKED =
@@ -158,11 +181,36 @@ export async function renderBoard(
         });
   const overlaid = withOverlay(laidOut, board, options.overlay);
   const sourcesChecked = stale ? null : validated.sourcesChecked;
-  const scene = renderExcalidraw(overlaid.laidOut, board, {
+  const renderOptions: RenderOptions = {
     sourcesChecked,
     ...(sizes && references ? { references: references.images } : {}),
     ...(overlaid.notes.length > 0 ? { notes: overlaid.notes } : {}),
-  });
+  };
+  const scene = renderExcalidraw(overlaid.laidOut, board, renderOptions);
+  const translations: Record<string, RenderedTranslation> = {};
+  const translationWarnings: string[] = [];
+  for (const translation of options.translations ?? []) {
+    const resolved = await resolveTranslation(board, translation);
+    try {
+      const patch = renderTranslation({
+        laidOut: overlaid.laidOut,
+        board,
+        scene,
+        resolved,
+        words: boardWordsFor(translation.lang),
+        options: renderOptions,
+      });
+      translations[translation.lang] = {
+        elements: patch.elements,
+        coverage: resolved.coverage,
+        overflow: patch.overflow,
+      };
+    } catch (error) {
+      translationWarnings.push(
+        `the ${translation.lang} translation was not drawn: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
   return {
     ok: true,
     scene,
@@ -172,10 +220,12 @@ export async function renderBoard(
       ...wideBoardWarning(board, laidOut, direction),
       ...(references?.warnings ?? []),
       ...overlaid.warnings,
+      ...translationWarnings,
     ],
     sourcesChecked,
     ...(stale ? { stale: true, staleIssues: validated.issues } : {}),
     ...(references ? { references: { frames: references.frames, cached: references.cached } } : {}),
+    ...(options.translations !== undefined ? { translations } : {}),
   };
 }
 

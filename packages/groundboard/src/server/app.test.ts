@@ -11,6 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { buildTranslation, parseBoard, sourceHash, translatableTexts } from "@groundboard/schema";
 import { strFromU8, unzipSync } from "fflate";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import type { RenderBoardResult } from "../pipeline.ts";
@@ -938,6 +939,59 @@ describe("screen atlas", () => {
     );
     for (const content of Object.values(all)) expect(strFromU8(content)).not.toContain(SECRET);
     await close();
+  }, 30_000);
+
+  test("serves each board's translations, indexes their languages and zips them as written", async () => {
+    const parsed = parseBoard(screenBoard);
+    if (!parsed.ok) throw new Error("the test board is invalid");
+    const entries = new Map<string, { text: string; from: string }>();
+    for (const item of translatableTexts(parsed.value)) {
+      entries.set(item.key, { text: `訳 ${item.text}`, from: await sourceHash(item.text) });
+    }
+    const ja = `${JSON.stringify(buildTranslation(parsed.value, "ja", entries), null, 2)}\n`;
+    const files = {
+      ja: path.join(atlasDir, "overview-web.ja.json"),
+      vi: path.join(atlasDir, "overview-web.vi.json"),
+      en: path.join(atlasDir, "overview-web.en.json"),
+    };
+    writeFileSync(files.ja, ja);
+    writeFileSync(files.vi, "{");
+    symlinkSync(path.join(atlasDir, "sub", "secrets.json"), files.en);
+    const { app, close } = withAtlas();
+    try {
+      const index = (await json(await get(app, "/api/atlas"))) as unknown as {
+        languages: string[];
+        boards: Array<{ slug: string; translations?: Record<string, { title?: string }> }>;
+      };
+      expect(index.languages).toEqual(["ja"]);
+      const entry = index.boards.find((b) => b.slug === "overview-web");
+      expect(entry?.translations?.ja?.title).toBe(`訳 ${screenBoard.title}`);
+
+      const board = (await json(await get(app, "/api/atlas/boards/overview-web"))) as unknown as {
+        translations: Record<string, { elements: unknown[]; coverage: { fresh: number } }>;
+        warnings: string[];
+      };
+      expect(Object.keys(board.translations)).toEqual(["ja"]);
+      expect(board.translations.ja?.coverage.fresh).toBe(entries.size);
+      expect(board.translations.ja?.elements.length).toBeGreaterThan(0);
+      expect(board.warnings).toContain("overview-web.vi.json ignored: not valid JSON");
+      // A symlink is not listed at all, as a board or an overlay that is one.
+      expect(board.warnings.join("\n")).not.toContain("overview-web.en.json");
+
+      const zip = unzipSync(
+        new Uint8Array(await (await get(app, "/api/atlas/export.zip")).arrayBuffer()),
+      );
+      expect(strFromU8(zip[".groundboard/overview-web.ja.json"] as Uint8Array)).toBe(ja);
+      expect(zip[".groundboard/overview-web.vi.json"]).toBeUndefined();
+      expect(zip[".groundboard/overview-web.en.json"]).toBeUndefined();
+      expect(strFromU8(zip["errors.txt"] as Uint8Array)).toContain(
+        "overview-web.vi.json ignored: not valid JSON",
+      );
+      for (const content of Object.values(zip)) expect(strFromU8(content)).not.toContain(SECRET);
+    } finally {
+      await close();
+      for (const file of Object.values(files)) rmSync(file, { force: true });
+    }
   }, 30_000);
 
   test("zips a 200-board atlas in one request", async () => {

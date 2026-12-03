@@ -246,7 +246,7 @@ export function registerTools(
     "check_atlas",
     {
       title: "Check a screen atlas",
-      description: `Reads every *.board.json directly in dir (default ${OUTPUT_DIR}/), checks each board and its cited sources against checkSourcesRoot (default the project root), and reports each board's kind, status and claims by grounding (code, spec, none), the refs every board defines and uses, dangling refs, duplicate definitions and stale boards. With require, a board with a claim below that grounding is a problem; with baseline, every node id, edge id and ref of the baseline copy that the current board lacks is a problem. Local stdio server only.`,
+      description: `Reads every *.board.json directly in dir (default ${OUTPUT_DIR}/), checks each board and its cited sources against checkSourcesRoot (default the project root), and reports each board's kind, status and claims by grounding (code, spec, none), the refs every board defines and uses, dangling refs, duplicate definitions and stale boards. Each board's translations (<slug>.<lang>.json beside it) are listed with how much of each is current; an out-of-date, orphaned or invalid translation is a warning, never a problem. With require, a board with a claim below that grounding is a problem; with baseline, every node id, edge id and ref of the baseline copy that the current board lacks is a problem. Local stdio server only.`,
       inputSchema: z.object({
         dir: z
           .string()

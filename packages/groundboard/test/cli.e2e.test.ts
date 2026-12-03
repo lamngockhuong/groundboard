@@ -560,6 +560,7 @@ describe("groundboard CLI", () => {
         boards: [],
         refs: [],
         problems: [],
+        languages: [],
         atlasId: expect.stringMatching(/^[0-9a-f]{32}$/),
         tagsEditable: true,
       });

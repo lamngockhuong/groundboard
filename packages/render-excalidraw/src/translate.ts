@@ -3,7 +3,7 @@ import { relabelLayout, type TextOverflow } from "@groundboard/layout/relabel";
 import type { LaidOutBoard } from "@groundboard/layout/types";
 import { type Board, columnSlug, type ResolvedTranslation } from "@groundboard/schema";
 import type { ExcalidrawElement, ExcalidrawScene } from "./elements.ts";
-import { referenceCaption } from "./references.ts";
+import { REFERENCE_PREFIX, referenceCaption } from "./references.ts";
 import { type RenderOptions, renderExcalidraw } from "./render.ts";
 
 export interface TranslationInput {
@@ -63,11 +63,11 @@ export function renderTranslation(input: TranslationInput): TranslatedScene {
   const before = new Map(scene.elements.map((e) => [e.id, e]));
   const elements: ExcalidrawElement[] = [];
   for (const element of translated.elements) {
-    const marked = markTranslation(element, states);
-    const source = before.get(marked.id);
+    const source = before.get(element.id);
     if (source === undefined) {
-      throw new Error(`translated scene has element ${marked.id}, which the source scene lacks`);
+      throw new Error(`translated scene has element ${element.id}, which the source scene lacks`);
     }
+    const marked = pinReferenceTag(markTranslation(element, states), source);
     checkSameShape(source, marked);
     if (JSON.stringify(source) !== JSON.stringify(marked)) elements.push(marked);
   }
@@ -137,6 +137,16 @@ function markTranslation(
       groundboard: { ...(customData.groundboard as Data), translation },
     },
   } as ExcalidrawElement;
+}
+
+/**
+ * A numbered tag copied onto a frame's Figma image sits where the source put it. The renderer
+ * places it from the right edge of a text or link's text, which a translation makes wider or
+ * narrower, but the image under it did not change.
+ */
+function pinReferenceTag(element: ExcalidrawElement, source: ExcalidrawElement): ExcalidrawElement {
+  if (!element.id.startsWith(REFERENCE_PREFIX) || !element.id.includes("/tag/")) return element;
+  return { ...element, x: source.x, y: source.y };
 }
 
 /** Ids whose geometry follows their text: the title block, the legend, a link's underline, a label's backdrop. */
