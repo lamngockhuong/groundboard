@@ -303,6 +303,19 @@ export function withContentOf<T extends { id: string }>(
   return changed ? out : current;
 }
 
+/**
+ * The option the board's language picker shows: the language chosen when the picker lists it,
+ * otherwise the original. The board's own language is not listed (its original is that text),
+ * so choosing it shows the original.
+ */
+export function pickerValue(
+  contentLang: ContentLang,
+  languages: readonly string[],
+  sourceLang: string | undefined,
+): string {
+  return contentLang !== sourceLang && languages.includes(contentLang) ? contentLang : "source";
+}
+
 /** How a translation names the item a selected node, arrow, operand or column belongs to. */
 function itemKey(citation: {
   nodeId: string;

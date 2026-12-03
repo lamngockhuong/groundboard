@@ -10,6 +10,7 @@ import {
   atlasIn,
   boardTitleIn,
   languageName,
+  pickerValue,
   resolveContentLang,
   toBoardTranslations,
   translationStates,
@@ -169,6 +170,15 @@ describe("translationStates", () => {
       }),
     ).toEqual({ label: "fresh", detail: "stale" });
     expect(translationStates({ customData: null })).toEqual({});
+  });
+});
+
+describe("pickerValue", () => {
+  it("shows the chosen language when listed, and the original for the board's own", () => {
+    expect(pickerValue("ja", ["ja", "vi"], "vi")).toBe("ja");
+    expect(pickerValue("vi", ["ja", "vi"], "vi")).toBe("source");
+    expect(pickerValue("ko", ["ja"], "vi")).toBe("source");
+    expect(pickerValue("source", ["ja"], undefined)).toBe("source");
   });
 });
 

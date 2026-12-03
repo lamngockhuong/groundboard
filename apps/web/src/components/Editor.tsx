@@ -26,6 +26,7 @@ import {
   type BoardTranslation,
   type ContentLang,
   languageName,
+  pickerValue,
   withContentOf,
   withOriginals,
   withUntranslated,
@@ -1282,7 +1283,7 @@ export default function Editor({
                 <Icon name="language" />
                 <span className="visually-hidden">{t("contentLang.label")}</span>
                 <select
-                  value={languages.includes(contentLang) ? contentLang : "source"}
+                  value={pickerValue(contentLang, languages, sourceLang)}
                   onChange={(event) => onContentLangChange(event.currentTarget.value)}
                   disabled={!api || presenting || session !== null || canvasChanges.unsaved}
                   title={
