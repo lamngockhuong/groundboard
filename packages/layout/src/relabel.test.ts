@@ -467,3 +467,34 @@ describe("relabelLayout on a screen board's ref markers", () => {
     expect(spilled.room.width).toBe(listWidth(laidOut, "loaded"));
   });
 });
+
+describe("relabelLayout and the rounding of measured widths", () => {
+  /** mobile--cart laid out, its `line-total` text box made `width` wide, with a new label. */
+  async function lineTotal(width: number, text: string) {
+    const board = load("mobile--cart");
+    const laidOut = await layoutBoard(board);
+    const node = laidOut.nodes.find((n) => n.id === "line-total") as LaidOutBoard["nodes"][number];
+    expect(node.role).toBe("text");
+    node.width = width;
+    const translated = structuredClone(board);
+    (translated.nodes.find((n) => n.id === "line-total") as Board["nodes"][number]).label = text;
+    return relabelLayout({ laidOut, source: board, translated, words: BOARD_WORDS.ja });
+  }
+
+  it("does not list a text wrapped to a room of 67.2 px that measures 68", async () => {
+    // A bare text keeps 4 px each side: a box of 75.2 px leaves 67.2 for its text.
+    const { laidOut, overflow } = await lineTotal(75.2, "注注注注");
+    const node = laidOut.nodes.find((n) => n.id === "line-total");
+    expect(node?.text).toBe("注注注注");
+    expect(node?.textWidth).toBe(68);
+    expect(overflow).toEqual([]);
+  });
+
+  it("lists a text that does not fit its room once rounded", async () => {
+    // One character is 16.8 px wide and cannot be broken: it does not fit 15.2 px.
+    const { overflow } = await lineTotal(23.2, "注");
+    const spilled = overflow.find((o) => o.id === "line-total") as TextOverflow;
+    expect(spilled.needed.width).toBe(17);
+    expect(spilled.room.width).toBe(15.2);
+  });
+});

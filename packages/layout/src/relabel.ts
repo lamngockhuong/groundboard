@@ -86,7 +86,9 @@ export function relabelLayout(input: RelabelInput): {
   const { laidOut, source, translated, words } = input;
   const overflow: TextOverflow[] = [];
   const spill = (id: string, part: string, needed: TextSize, room: TextSize, key?: string) => {
-    if (needed.width > room.width + SLACK || needed.height > room.height + SLACK) {
+    // `measureText` rounds a width up while `wrapText` fits a line to the exact room, so text
+    // wrapped to a room of 67.2 px measures 68: compare with the room rounded up the same way.
+    if (needed.width > Math.ceil(room.width) + SLACK || needed.height > room.height + SLACK) {
       overflow.push({
         id,
         part,
