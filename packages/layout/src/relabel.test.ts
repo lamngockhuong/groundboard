@@ -366,3 +366,104 @@ describe("relabelLayout on a sequence board", () => {
     expect(hits).toEqual([]);
   });
 });
+
+describe("relabelLayout on a screen board's ref markers", () => {
+  /** `slug`, changed by `edit` before it is laid out, and its marker lines by edge id. */
+  async function markers(slug: string, edit: (board: Board) => void = () => {}) {
+    const board = structuredClone(load(slug));
+    edit(board);
+    const laidOut = await layoutBoard(board);
+    return { board, laidOut };
+  }
+  const lineOf = (laidOut: LaidOutBoard, id: string) =>
+    laidOut.edges.find((e) => e.id === id)?.marker?.line as LaidOutText;
+  const listWidth = (laidOut: LaidOutBoard, screenId: string) =>
+    Math.max(
+      ...laidOut.edges.flatMap((e) =>
+        e.marker?.screenId === screenId ? [e.marker.line.width] : [],
+      ),
+    );
+  const label = (board: Board, id: string, text: string) => {
+    (board.edges.find((e) => e.id === id) as Board["edges"][number]).label = text;
+  };
+  function relabel(source: Board, laidOut: LaidOutBoard, edit: (translated: Board) => void) {
+    const translated = structuredClone(source);
+    edit(translated);
+    return relabelLayout({ laidOut, source, translated, words: BOARD_WORDS.ja });
+  }
+
+  it("gives a line the width of its frame's whole list, not of its own source line", async () => {
+    const { board, laidOut } = await markers("web--checkout", (b) => label(b, "back-cart", "back"));
+    const room = listWidth(laidOut, "checkout");
+    const text = "注".repeat(6);
+    const { laidOut: ja, overflow } = relabel(board, laidOut, (t) => label(t, "back-cart", text));
+    const line = lineOf(ja, "back-cart");
+    expect(line.text).toBe(`3 ${text} → web:cart`);
+    expect(line.width).toBeGreaterThan(lineOf(laidOut, "back-cart").width);
+    expect(line.width).toBeLessThanOrEqual(room);
+    expect(overflow).toEqual([]);
+  });
+
+  it("wraps the label again so the ref fits the last line inside the list", async () => {
+    const { board, laidOut } = await markers("web--checkout", (b) =>
+      label(b, "pay-home", "after paying for the whole order"),
+    );
+    const source = lineOf(laidOut, "pay-home");
+    expect(source.text.split("\n")).toHaveLength(2);
+    const room = listWidth(laidOut, "checkout");
+    const text = "注".repeat(8);
+    // Wrapped as an arrow label, the translation is one line, and the line with its ref is
+    // wider than the list.
+    expect(measureText(`1 ${text} → web:home`, SMALL_FONT_SIZE).width).toBeGreaterThan(room);
+    const { laidOut: ja, overflow } = relabel(board, laidOut, (t) => label(t, "pay-home", text));
+    const line = lineOf(ja, "pay-home");
+    const lines = line.text.split("\n");
+    expect(lines).toHaveLength(2);
+    expect(lines[1]).toMatch(/ → web:home$/);
+    for (const width of lineWidths(line.text)) expect(width).toBeLessThanOrEqual(room);
+    expect(overflow).toEqual([]);
+  });
+
+  it("keeps a translation on one line when the list is wide enough for it", async () => {
+    const { board, laidOut } = await markers("web--checkout", (b) => {
+      label(b, "back-cart", "back");
+      (b.edges.find((e) => e.id === "pay-orders") as { toRef: string }).toRef =
+        "api:orders/post-an-order-with-its-lines";
+    });
+    const text = "注".repeat(11);
+    // An arrow label wraps at 160 px: this one would take two lines where its source took one.
+    expect(measureText(text, SMALL_FONT_SIZE).width).toBeGreaterThan(160);
+    const { laidOut: ja, overflow } = relabel(board, laidOut, (t) => label(t, "back-cart", text));
+    expect(lineOf(ja, "back-cart").text).toBe(`3 ${text} → web:cart`);
+    expect(overflow).toEqual([]);
+  });
+
+  it("lists a line that needs more lines than its source", async () => {
+    const { board, laidOut } = await markers("web--checkout");
+    const { overflow } = relabel(board, laidOut, (t) => label(t, "pay-home", "注".repeat(60)));
+    const spilled = overflow.find((o) => o.id === "pay-home") as TextOverflow;
+    expect(spilled.part).toBe("line");
+    expect(spilled.key).toBe("edges.pay-home.label");
+    expect(spilled.room.width).toBe(listWidth(laidOut, "checkout"));
+    expect(spilled.needed.height).toBeGreaterThan(spilled.room.height);
+  });
+
+  it("leaves the line of a marker without a label as it was", async () => {
+    const { board, laidOut } = await markers("web--checkout");
+    const { laidOut: ja } = relabel(board, laidOut, (t) => label(t, "pay-home", "注".repeat(4)));
+    for (const id of ["back-cart", "pay-orders"]) {
+      expect(ja.edges.find((e) => e.id === id)).toBe(laidOut.edges.find((e) => e.id === id));
+    }
+  });
+
+  it("measures each line against the list of its own frame", async () => {
+    const { board, laidOut } = await markers("mobile--order-detail", (b) => {
+      label(b, "again-get", "retry");
+      label(b, "back-catalog", "back");
+    });
+    expect(listWidth(laidOut, "failed")).toBeGreaterThan(listWidth(laidOut, "loaded"));
+    const { overflow } = relabel(board, laidOut, (t) => label(t, "back-catalog", "注".repeat(30)));
+    const spilled = overflow.find((o) => o.id === "back-catalog") as TextOverflow;
+    expect(spilled.room.width).toBe(listWidth(laidOut, "loaded"));
+  });
+});

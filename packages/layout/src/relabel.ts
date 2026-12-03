@@ -11,6 +11,7 @@ import {
   triggerRowText,
 } from "./card.ts";
 import { measureText, type TextSize, wrapText } from "./measure.ts";
+import { markerLineText } from "./ref-markers.ts";
 import { MIN_CAPTION_WIDTH } from "./references.ts";
 import {
   FRAGMENT_HEADER_GAP,
@@ -67,6 +68,8 @@ export interface RelabelInput {
 const round = (n: number) => Math.round(n * 100) / 100;
 /** A text this much bigger than its room is not counted as spilling: rounding. */
 const SLACK = 0.5;
+/** Narrowest a ref marker's label is wrapped at to leave room for its ref: below, it breaks per letter. */
+const MIN_MARKER_LABEL_WIDTH = 40;
 
 /**
  * Puts the text of a translation into a board laid out for its source text. Every box, group,
@@ -102,6 +105,19 @@ export function relabelLayout(input: RelabelInput): {
     nodes: new Map(translated.nodes.map((n) => [n.id, n])),
     edges: new Map(translated.edges.map((e) => [e.id, e])),
   };
+
+  // Every line of a frame's ref marker list starts at the list's left edge, and the layout
+  // leaves the list as wide as its widest line: that is the room of each line.
+  const listRight = new Map<string, number>();
+  for (const edge of laidOut.edges) {
+    const line = edge.marker?.line;
+    if (edge.marker === undefined || line === undefined) continue;
+    const right = line.x + line.width;
+    listRight.set(
+      edge.marker.screenId,
+      Math.max(listRight.get(edge.marker.screenId) ?? right, right),
+    );
+  }
 
   const nodes = laidOut.nodes.map((node) => relabelNode(node));
   const edges = laidOut.edges.map((edge) => relabelEdge(edge));
@@ -330,8 +346,11 @@ export function relabelLayout(input: RelabelInput): {
     const was = before.edges.get(edge.id);
     const now = after.edges.get(edge.id);
     if (was === undefined || now === undefined) return edge;
-    if (edge.marker !== undefined)
-      return { ...edge, marker: relabelMarker(edge, edge.marker, now) };
+    if (edge.marker !== undefined) {
+      if (was.label === now.label) return edge;
+      const marker = relabelMarker(edge, edge.marker, now);
+      return marker === edge.marker ? edge : { ...edge, marker };
+    }
     if (edge.label === undefined) return edge;
     if (edge.kind === "message") return relabelMessage(edge, now);
     if (was.label === now.label || now.label === undefined) return edge;
@@ -376,17 +395,37 @@ export function relabelLayout(input: RelabelInput): {
     return { ...edge, label: next };
   }
 
-  /** The list line of a ref marker: its number, its label, and the ref it opens. */
+  /**
+   * The list line of a ref marker: its number, its label, and the ref it opens. Its room is the
+   * width of its frame's whole list. When the label wrapped as an arrow label is leaves the ref
+   * past the list's right edge, the label wraps again to what the number and the ref leave.
+   */
   function relabelMarker(
     edge: LaidOutEdge,
     marker: LaidOutRefMarker,
     now: BoardEdge,
   ): LaidOutRefMarker {
-    const label = now.label ? `${edgeLabelText(now.label)} ` : "";
-    const content = `${marker.number} ${label}→ ${edge.toRef}`;
+    const toRef = edge.toRef as string;
+    const right = listRight.get(marker.screenId) ?? marker.line.x + marker.line.width;
+    const room = Math.max(right - marker.line.x, marker.line.width);
+    let content = markerLineText(marker.number, now.label, toRef);
+    const wrapped = measureText(content, SMALL_FONT_SIZE);
+    if (now.label && (wrapped.width > room || wrapped.height > marker.line.height)) {
+      const fixed =
+        measureText(`${marker.number} `, SMALL_FONT_SIZE).width +
+        measureText(` → ${toRef}`, SMALL_FONT_SIZE).width;
+      const wrapAt = Math.max(MIN_MARKER_LABEL_WIDTH, Math.floor(room - fixed));
+      content = markerLineText(marker.number, now.label, toRef, wrapAt);
+    }
     const line = retext(marker.line, content, "left");
     if (line === marker.line) return marker;
-    spill(edge.id, "line", line, marker.line, `edges.${edge.id}.label`);
+    spill(
+      edge.id,
+      "line",
+      line,
+      { width: room, height: marker.line.height },
+      `edges.${edge.id}.label`,
+    );
     return { ...marker, line };
   }
 

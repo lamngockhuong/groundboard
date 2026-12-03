@@ -1,7 +1,7 @@
 import { type Board, type BoardEdge, screenFamilies, takesRef } from "@groundboard/schema";
 import { isRowTagEdge } from "./card.ts";
-import { measureText } from "./measure.ts";
-import { edgeLabelText, SMALL_FONT_SIZE } from "./text.ts";
+import { measureText, wrapText } from "./measure.ts";
+import { edgeLabelText, MAX_EDGE_LABEL_WIDTH, SMALL_FONT_SIZE } from "./text.ts";
 import type { LaidOutText } from "./types.ts";
 import type { ScreenLayout } from "./wireframe.ts";
 
@@ -34,6 +34,20 @@ const STUB_SPACING = 6;
 /** Where the exit slots of arrows that leave a frame of a state family start, and their spacing. */
 const SLOT_TOP = 20;
 const EXIT_SPACING = 12;
+
+/**
+ * The list line of a ref marker: its number, its label wrapped at `labelWrapAt` pixels as an
+ * arrow label is, and the ref it opens after the label's last line. The ref is never broken.
+ */
+export function markerLineText(
+  number: number,
+  label: string | undefined,
+  toRef: string,
+  labelWrapAt: number = MAX_EDGE_LABEL_WIDTH,
+): string {
+  const wrapped = label ? `${wrapText(label, labelWrapAt, SMALL_FONT_SIZE)} ` : "";
+  return `${number} ${wrapped}→ ${toRef}`;
+}
 
 export interface FrameRefMarker {
   edgeId: string;
@@ -185,9 +199,7 @@ export function layoutRefMarkers(
     let right = listX;
     ordered.forEach((edge, i) => {
       const number = i + 1;
-      // A long label wraps as an arrow label does; the ref is never broken.
-      const label = edge.label ? `${edgeLabelText(edge.label)} ` : "";
-      const content = `${number} ${label}→ ${edge.toRef}`;
+      const content = markerLineText(number, edge.label, edge.toRef as string);
       const size = measureText(content, SMALL_FONT_SIZE);
       const anchor = anchors.get(edge.from);
       let y = Math.max(anchor === undefined ? 0 : anchor.y - 2, previousBottom + LINE_GAP);
