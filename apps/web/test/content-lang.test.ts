@@ -245,7 +245,7 @@ describe("withLibraryTranslations", () => {
     path.resolve(import.meta.dirname, "../../../examples/checkout-flow.board.json"),
     "utf8",
   );
-  const raw = { ...(JSON.parse(text) as Record<string, unknown>), lang: "en" };
+  const raw: Record<string, unknown> = { ...JSON.parse(text), lang: "en" };
 
   it("lists the stored translations with their counts, titles and labels", async () => {
     const title = raw.title as string;
