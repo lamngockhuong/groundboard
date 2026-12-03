@@ -300,6 +300,14 @@ describe("groundboard export", () => {
     expect(exported.translations).toBeUndefined();
     expect(Object.keys(exported.translationFiles)).toEqual(["ja"]);
     expect(warnings.join("")).toContain("exported without them, so it shows in its own language");
+    // The index does not offer a translation the board no longer draws.
+    const index = readJson(path.join(base, "ja-big-out", "data", "atlas.json"));
+    const board = index.boards.find((b: { slug: string }) => b.slug === "web--users");
+    expect(board.translations).toBeUndefined();
+    const places = index.refs.flatMap((r: { definedIn: { slug: string }[] }) => r.definedIn);
+    expect(
+      places.filter((p: { slug: string; labels?: unknown }) => p.slug === "web--users" && p.labels),
+    ).toEqual([]);
   }, 60_000);
 
   test("an atlas directory that is a symlink out of the root is accepted", async () => {

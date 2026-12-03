@@ -398,6 +398,7 @@ export async function exportAtlas(
 
   const boards = new Map<string, string>();
   const withoutReferences: string[] = [];
+  const withoutTranslations = new Set<string>();
   // Listed once: each board then reads only its own translation files.
   const translationLangs = await listTranslationFiles(options.dir);
   for (const { slug } of atlas.boards) {
@@ -438,6 +439,7 @@ export async function exportAtlas(
       if (translated !== undefined) {
         response = await render(false, false);
         text = withSource(response);
+        withoutTranslations.add(slug);
         warn(
           `warning: ${slug} is larger than ${megabytes(maxFileBytes)} with its translations drawn; exported without them, so it shows in its own language\n`,
         );
@@ -452,11 +454,30 @@ export async function exportAtlas(
     boards.set(slug, text);
   }
 
-  // A board that vanished while exporting is left out of the index too, so no link is dead.
+  // A board that vanished while exporting is left out of the index too, so no link is dead. A
+  // board exported without its translations drawn is listed without them: its title, its ref
+  // labels and the coverage of each language then say what the board shows.
   const index = publicAtlas(atlas);
   const atlasText = JSON.stringify({
     ...index,
-    boards: index.boards.filter((b) => boards.has(b.slug)),
+    boards: index.boards
+      .filter((b) => boards.has(b.slug))
+      .map((b) => {
+        if (!withoutTranslations.has(b.slug)) return b;
+        const { translations: _, ...rest } = b;
+        return rest;
+      }),
+    refs:
+      withoutTranslations.size === 0
+        ? index.refs
+        : index.refs.map((ref) => ({
+            ...ref,
+            definedIn: ref.definedIn.map((place) => {
+              if (!withoutTranslations.has(place.slug)) return place;
+              const { labels: _, ...rest } = place;
+              return rest;
+            }),
+          })),
     atlasId: atlasIdOf(await realpath(options.root)),
     exported: stamp,
   });
