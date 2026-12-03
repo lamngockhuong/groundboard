@@ -332,6 +332,100 @@ describe("relabelLayout on a sequence board", () => {
     expect(overflow).toEqual([]);
   });
 
+  /** The test board with a message from the API to itself, `m8`, alone in an `opt`. */
+  const withSelfLoop = (note: boolean) =>
+    sequence((raw) => {
+      raw.fragments.push({
+        id: "chk",
+        kind: "opt",
+        operands: [{ id: "cached", guard: "cached", sourceIds: ["if-ok"] }],
+      });
+      raw.edges.push({
+        id: "m8",
+        kind: "message",
+        from: "api",
+        to: "api",
+        label: "check",
+        operandId: "cached",
+        sourceIds: ["auth"],
+      });
+      if (note)
+        raw.nodes.push({ id: "why", kind: "note", label: "Cached for a minute", about: "m8" });
+    });
+
+  it("keeps the label of a message to itself inside the frame around it", async () => {
+    const board = withSelfLoop(false);
+    const { laidOut, overflow } = await relabelSequence(board, (t) => {
+      (t.edges.find((e) => e.id === "m8") as { label: string }).label = "注".repeat(8);
+    });
+    const frame = fragmentOf(laidOut, "chk");
+    const label = messageLabel(laidOut, "m8");
+    const right = frame.x + frame.width - 14;
+    for (const width of lineWidths(label.text)) expect(label.x + width).toBeLessThanOrEqual(right);
+    // It needs more lines than the source had: listed, with the room up to the frame.
+    const spilled = overflow.find((o) => o.id === "m8") as TextOverflow;
+    expect(spilled.room.width).toBeCloseTo(right - label.x, 1);
+    expect(spilled.needed.height).toBeGreaterThan(spilled.room.height);
+  });
+
+  it("keeps the label of a message to itself short of the line to a note about it", async () => {
+    const board = withSelfLoop(true);
+    const { laidOut, overflow } = await relabelSequence(board, (t) => {
+      (t.edges.find((e) => e.id === "m8") as { label: string }).label = "注".repeat(8);
+    });
+    const start = laidOut.sequence?.anchors?.find((a) => a.edgeId === "m8")?.points[0] as [
+      number,
+      number,
+    ];
+    const label = messageLabel(laidOut, "m8");
+    for (const width of lineWidths(label.text)) expect(label.x + width).toBeLessThan(start[0]);
+    expect(overflow.map((o) => o.id)).toContain("m8");
+  });
+
+  it("keeps every message label inside its frames and short of the lines to notes", async () => {
+    const board = withSelfLoop(true);
+    const { laidOut, overflow } = await relabelSequence(board, (t) => {
+      for (const e of t.edges) e.label = `${e.label} ${"注".repeat(12)}`;
+    });
+    const listed = new Set(overflow.map((o) => o.id));
+    const operandOf = new Map(board.edges.map((e) => [e.id, e.operandId]));
+    const frameOf = (operandId: string | undefined) =>
+      board.fragments?.find((f) => f.operands.some((o) => o.id === operandId))?.id;
+    for (const edge of laidOut.edges) {
+      if (!edge.label || listed.has(edge.id)) continue;
+      const frameId = frameOf(operandOf.get(edge.id));
+      if (frameId !== undefined) {
+        const frame = fragmentOf(laidOut, frameId);
+        expect(edge.label.x, edge.id).toBeGreaterThanOrEqual(frame.x);
+        expect(edge.label.x + edge.label.width, edge.id).toBeLessThanOrEqual(frame.x + frame.width);
+      }
+      const anchor = laidOut.sequence?.anchors?.find((a) => a.edgeId === edge.id);
+      if (anchor) {
+        expect(edge.label.x + edge.label.width, edge.id).toBeLessThan(anchor.points[0]?.[0] ?? 0);
+      }
+    }
+  });
+
+  it("leaves the first guard its room when a translated fragment label is long", async () => {
+    const board = sequence((raw) => {
+      (raw.fragments[0] as { label?: string }).label = "payment";
+    });
+    const { laidOut: before } = await relabelSequence(board, () => {});
+    const { laidOut, overflow } = await relabelSequence(board, (t) => {
+      const pay = t.fragments?.find((f) => f.id === "pay") as NonNullable<Board["fragments"]>[0];
+      pay.label = "注".repeat(80);
+    });
+    const frame = fragmentOf(laidOut, "pay");
+    const label = frame.label as LaidOutText;
+    const guard = guardOf(laidOut, "pay", "ok");
+    // The guard keeps its source lines, after the label, inside the frame.
+    expect(guard.text).toBe(guardOf(before, "pay", "ok").text);
+    expect(guard.x).toBeGreaterThanOrEqual(label.x + label.width);
+    expect(guard.x + guard.width).toBeLessThanOrEqual(frame.x + frame.width);
+    // The label takes more lines than the header holds: listed.
+    expect(overflow.map((o) => o.key)).toEqual(["fragments.pay.label"]);
+  });
+
   it("draws no two texts of a translated sequence board over each other unless one is listed", async () => {
     const board = load("place-order-handler");
     const laidOut = await layoutBoard(board);

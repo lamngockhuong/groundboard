@@ -123,6 +123,10 @@ export const PARTICIPANT_CAPTION_GAP = CAPTION_GAP;
 export const MESSAGE_LABEL_PAD = LABEL_PAD;
 /** Space between the parts of a fragment header, and between the last of them and the frame. */
 export const FRAGMENT_HEADER_GAP = HEADER_GAP;
+/** How far a frame reaches past the columns and the labels of the messages inside it, at least. */
+export const FRAGMENT_MESSAGE_PAD = FRAGMENT_PAD;
+/** Between the end of a message (its label or its arrow) and the line to a node about it. */
+export const MESSAGE_ANCHOR_GAP = ANCHOR_GAP;
 
 const textBox = (text: string, fontSize: number, x: number, y: number): LaidOutText => {
   const size = measureText(text, fontSize);
