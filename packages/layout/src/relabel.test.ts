@@ -411,15 +411,18 @@ describe("relabelLayout on a screen board's ref markers", () => {
     const source = lineOf(laidOut, "pay-home");
     expect(source.text.split("\n")).toHaveLength(2);
     const room = listWidth(laidOut, "checkout");
-    const text = "注".repeat(8);
+    const text = "注".repeat(10);
     // Wrapped as an arrow label, the translation is one line, and the line with its ref is
     // wider than the list.
     expect(measureText(`1 ${text} → web:home`, SMALL_FONT_SIZE).width).toBeGreaterThan(room);
     const { laidOut: ja, overflow } = relabel(board, laidOut, (t) => label(t, "pay-home", text));
     const line = lineOf(ja, "pay-home");
     const lines = line.text.split("\n");
+    // Only the end of the label moves down with the ref.
     expect(lines).toHaveLength(2);
-    expect(lines[1]).toMatch(/ → web:home$/);
+    expect(lines[0]).toMatch(/^1 注+$/);
+    expect(lines[1]).toMatch(/^注+ → web:home$/);
+    expect(line.text.replace(/[^注]/g, "")).toBe(text);
     for (const width of lineWidths(line.text)) expect(width).toBeLessThanOrEqual(room);
     expect(overflow).toEqual([]);
   });

@@ -400,7 +400,8 @@ export function relabelLayout(input: RelabelInput): {
   /**
    * The list line of a ref marker: its number, its label, and the ref it opens. Its room is the
    * width of its frame's whole list. When the label wrapped as an arrow label is leaves the ref
-   * past the list's right edge, the label wraps again to what the number and the ref leave.
+   * past the list's right edge, or takes more lines than its source, it wraps again to the list
+   * (see `fitMarkerLine`).
    */
   function relabelMarker(
     edge: LaidOutEdge,
@@ -413,11 +414,10 @@ export function relabelLayout(input: RelabelInput): {
     let content = markerLineText(marker.number, now.label, toRef);
     const wrapped = measureText(content, SMALL_FONT_SIZE);
     if (now.label && (wrapped.width > room || wrapped.height > marker.line.height)) {
-      const fixed =
-        measureText(`${marker.number} `, SMALL_FONT_SIZE).width +
-        measureText(` → ${toRef}`, SMALL_FONT_SIZE).width;
-      const wrapAt = Math.max(MIN_MARKER_LABEL_WIDTH, Math.floor(room - fixed));
-      content = markerLineText(marker.number, now.label, toRef, wrapAt);
+      const again = fitMarkerLine(marker.number, now.label, toRef, room);
+      if (wrapped.width > room || measureText(again, SMALL_FONT_SIZE).height < wrapped.height) {
+        content = again;
+      }
     }
     const line = retext(marker.line, content, "left");
     if (line === marker.line) return marker;
@@ -509,6 +509,34 @@ export function relabelLayout(input: RelabelInput): {
     });
     return { ...out, operands };
   }
+}
+
+/**
+ * A ref marker's list line wrapped to `room`: the label wraps to what the number leaves, and
+ * when its last line has no room left for the ref, the end of that line moves down to a line of
+ * its own, short enough for the ref to follow it.
+ */
+function fitMarkerLine(number: number, label: string, toRef: string, room: number): string {
+  const width = (text: string) => measureText(text, SMALL_FONT_SIZE).width;
+  const ref = width(` → ${toRef}`);
+  const lines = wrapText(
+    label,
+    Math.max(MIN_MARKER_LABEL_WIDTH, Math.floor(room - width(`${number} `))),
+    SMALL_FONT_SIZE,
+  ).split("\n");
+  const last = lines.length - 1;
+  const end = lines[last] as string;
+  if (width(`${last === 0 ? `${number} ` : ""}${end} → ${toRef}`) > room) {
+    const pieces = wrapText(
+      end,
+      Math.max(MIN_MARKER_LABEL_WIDTH, Math.floor(room - ref)),
+      SMALL_FONT_SIZE,
+    ).split("\n");
+    const tail = pieces.at(-1) as string;
+    const head = end.slice(0, end.length - tail.length).trimEnd();
+    if (pieces.length > 1 && end.endsWith(tail) && head !== "") lines.splice(last, 1, head, tail);
+  }
+  return markerLineText(number, lines.join("\n"), toRef, Number.POSITIVE_INFINITY);
 }
 
 /**
