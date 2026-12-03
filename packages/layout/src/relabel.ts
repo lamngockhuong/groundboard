@@ -13,8 +13,11 @@ import {
 import { measureText, type TextSize, wrapText } from "./measure.ts";
 import { MIN_CAPTION_WIDTH } from "./references.ts";
 import {
+  FRAGMENT_HEADER_GAP,
+  fragmentLabelText,
   MESSAGE_LABEL_PAD,
   messageText,
+  guardText as operandGuardText,
   PARTICIPANT_CAPTION_GAP,
   participantTextWidth,
 } from "./sequence.ts";
@@ -337,15 +340,29 @@ export function relabelLayout(input: RelabelInput): {
     return { ...edge, label };
   }
 
-  /** A message's label: above its arrow, centred between its participants. */
+  /**
+   * A message's label: above its arrow, centred between its participants. Its room is the space
+   * the layout left between the two lifelines (for a message to itself, up to the next lifeline),
+   * never less than its source block, and the translation wraps to that room rather than to the
+   * width the layout wraps a source label at.
+   */
   function relabelMessage(edge: LaidOutEdge, now: BoardEdge): LaidOutEdge {
     const label = edge.label as NonNullable<LaidOutEdge["label"]>;
     const number = edge.number ?? 0;
-    const text = messageText(number, now, words);
-    if (text === label.text) return edge;
-    const size = measureText(text, SMALL_FONT_SIZE);
+    if (messageText(number, now, words) === label.text) return edge;
     const [a, b] = edge.points as [readonly [number, number], readonly [number, number]];
     const selfLoop = edge.from === edge.to;
+    let span: number;
+    if (selfLoop) {
+      const lifelines = laidOut.sequence?.lifelines ?? [];
+      const next = lifelines[lifelines.findIndex((l) => l.participantId === edge.from) + 1];
+      span = next === undefined ? label.width : next.x - MESSAGE_LABEL_PAD - label.x;
+    } else {
+      span = Math.abs(b[0] - a[0]) - 2 * MESSAGE_LABEL_PAD;
+    }
+    const room = Math.max(span, label.width);
+    const text = messageText(number, now, words, Math.max(1, Math.floor(room)));
+    const size = measureText(text, SMALL_FONT_SIZE);
     const bottom = label.y + label.height;
     const next = {
       ...label,
@@ -355,14 +372,7 @@ export function relabelLayout(input: RelabelInput): {
       x: selfLoop ? label.x : round((a[0] + b[0]) / 2 - size.width / 2),
       y: round(bottom - size.height),
     };
-    const span = selfLoop ? label.width : Math.abs(b[0] - a[0]) - 2 * MESSAGE_LABEL_PAD;
-    spill(
-      edge.id,
-      "label",
-      size,
-      { width: Math.max(span, label.width), height: label.height },
-      `edges.${edge.id}.label`,
-    );
+    spill(edge.id, "label", size, { width: room, height: label.height }, `edges.${edge.id}.label`);
     return { ...edge, label: next };
   }
 
@@ -380,33 +390,81 @@ export function relabelLayout(input: RelabelInput): {
     return { ...marker, line };
   }
 
+  /**
+   * A fragment's header row (its tag, its label, and the guard of its first operand after them)
+   * and the guards on its dividers. Each text wraps to what is left of the row up to the frame's
+   * right edge, as the layout leaves it; the first guard follows the label when the label's width
+   * changes, so the two never overlap.
+   */
   function relabelFragment(fragment: LaidOutSequenceFragment): LaidOutSequenceFragment {
-    const fragmentsAfter = translated.fragments ?? [];
-    const now = fragmentsAfter.find((f) => f.id === fragment.id);
+    const now = (translated.fragments ?? []).find((f) => f.id === fragment.id);
     if (now === undefined) return fragment;
-    let out = fragment;
-    if (fragment.label !== undefined && now.label !== undefined) {
-      const label = retext(
-        fragment.label,
-        wrapText(now.label, MAX_TEXT_WIDTH, SMALL_FONT_SIZE),
-        "left",
+    const headerOperand = source.fragments?.find((f) => f.id === fragment.id)?.operands[0]?.id;
+    const guardOf = (id: string) => now.operands.find((o) => o.id === id)?.guard;
+    const labelChanged =
+      fragment.label !== undefined &&
+      now.label !== undefined &&
+      fragmentLabelText(now.label) !== fragment.label.text;
+    const guardChanged = (operand: LaidOutSequenceFragment["operands"][number]) => {
+      const guard = guardOf(operand.id);
+      return (
+        operand.guard !== undefined &&
+        guard !== undefined &&
+        operandGuardText(guard) !== operand.guard.text
       );
-      if (label !== fragment.label) {
-        spill(fragment.id, "label", label, fragment.label, `fragments.${fragment.id}.label`);
+    };
+    if (!labelChanged && !fragment.operands.some(guardChanged)) return fragment;
+
+    const right = fragment.x + fragment.width - FRAGMENT_HEADER_GAP;
+    const headerGuard = fragment.operands.find((o) => o.id === headerOperand)?.guard;
+    const headerHeight = Math.max(
+      fragment.tag.height,
+      fragment.label?.height ?? 0,
+      headerGuard?.height ?? 0,
+    );
+    let out = fragment;
+    let cursor = fragment.tag.x + fragment.tag.width + FRAGMENT_HEADER_GAP;
+    if (fragment.label !== undefined) {
+      let label = fragment.label;
+      if (labelChanged) {
+        const room = right - label.x;
+        label = retext(
+          label,
+          fragmentLabelText(now.label as string, Math.max(1, Math.floor(room))),
+          "left",
+        );
+        spill(
+          fragment.id,
+          "label",
+          label,
+          { width: room, height: headerHeight },
+          `fragments.${fragment.id}.label`,
+        );
         out = { ...out, label };
       }
+      cursor = label.x + label.width + FRAGMENT_HEADER_GAP;
     }
+    const labelMoved = out.label !== fragment.label;
     const operands = fragment.operands.map((operand) => {
-      const guard = now.operands.find((o) => o.id === operand.id)?.guard;
-      if (operand.guard === undefined || guard === undefined) return operand;
-      const next = retext(
-        operand.guard,
-        wrapText(`[${guard}]`, MAX_TEXT_WIDTH, SMALL_FONT_SIZE),
-        "left",
+      const was = operand.guard;
+      if (was === undefined) return operand;
+      const inHeader = operand.id === headerOperand;
+      const moved = inHeader && labelMoved;
+      if (!moved && !guardChanged(operand)) return operand;
+      const x = moved ? round(cursor) : was.x;
+      const room = right - x;
+      const raw = guardOf(operand.id);
+      const text =
+        raw === undefined ? was.text : operandGuardText(raw, Math.max(1, Math.floor(room)));
+      const guard = { ...retext(was, text, "left"), x };
+      spill(
+        operand.id,
+        "guard",
+        guard,
+        { width: room, height: inHeader ? headerHeight : was.height },
+        `operands.${operand.id}.guard`,
       );
-      if (next === operand.guard) return operand;
-      spill(operand.id, "guard", next, operand.guard, `operands.${operand.id}.guard`);
-      return { ...operand, guard: next };
+      return { ...operand, guard };
     });
     return { ...out, operands };
   }

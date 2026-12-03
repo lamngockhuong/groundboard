@@ -2,10 +2,13 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { type Board, parseBoard, translatableTexts } from "@groundboard/schema";
 import { describe, expect, it } from "vitest";
+import { sequenceBoard } from "../../schema/test/sequence-board.ts";
 import { BOARD_WORDS } from "./board-words.ts";
 import { layoutBoard } from "./layout.ts";
-import { relabelLayout } from "./relabel.ts";
-import type { LaidOutBoard } from "./types.ts";
+import { measureText } from "./measure.ts";
+import { relabelLayout, type TextOverflow } from "./relabel.ts";
+import { SMALL_FONT_SIZE } from "./text.ts";
+import type { LaidOutBoard, LaidOutText } from "./types.ts";
 
 const atlas = path.resolve(import.meta.dirname, "../../../examples/fixtures/.groundboard");
 const FIXTURES = [
@@ -191,5 +194,175 @@ describe("relabelLayout in Japanese", () => {
       before?.width,
       before?.height,
     ]);
+  });
+});
+
+/** The test sequence board, changed by `edit` before it is parsed. */
+function sequence(edit: (raw: ReturnType<typeof sequenceBoard>) => void = () => {}): Board {
+  const raw = sequenceBoard();
+  edit(raw);
+  const parsed = parseBoard(raw);
+  if (!parsed.ok) throw new Error(JSON.stringify(parsed.error));
+  return parsed.value;
+}
+
+/** Relabels `board` laid out, with the translation `edit` makes of it, in Japanese. */
+async function relabelSequence(board: Board, edit: (translated: Board) => void) {
+  const laidOut = await layoutBoard(board);
+  const translated = structuredClone(board);
+  edit(translated);
+  return relabelLayout({ laidOut, source: board, translated, words: BOARD_WORDS.ja });
+}
+
+const lineWidths = (text: string) =>
+  text.split("\n").map((line) => measureText(line, SMALL_FONT_SIZE).width);
+const messageLabel = (laidOut: LaidOutBoard, id: string) =>
+  laidOut.edges.find((e) => e.id === id)?.label as LaidOutText;
+const fragmentOf = (laidOut: LaidOutBoard, id: string) =>
+  laidOut.sequence?.fragments.find((f) => f.id === id) as NonNullable<
+    LaidOutBoard["sequence"]
+  >["fragments"][number];
+const guardOf = (laidOut: LaidOutBoard, fragmentId: string, operandId: string) =>
+  fragmentOf(laidOut, fragmentId).operands.find((o) => o.id === operandId)?.guard as LaidOutText;
+/** The space between the two lifelines a message joins, less the label's padding each side. */
+const spanOf = (laidOut: LaidOutBoard, id: string) => {
+  const [a, b] = laidOut.edges.find((e) => e.id === id)?.points ?? [];
+  return Math.abs((b?.[0] ?? 0) - (a?.[0] ?? 0)) - 24;
+};
+
+describe("relabelLayout on a sequence board", () => {
+  it("wraps a message to the space between its lifelines, not to the width of a source label", async () => {
+    // Two long words: the source wraps in two lines, and the columns are only as far apart as
+    // the wider one needs.
+    const board = sequence((raw) => {
+      (raw.edges[0] as { label: string }).label = "authorize_the_total_now payment_gateway_call";
+    });
+    const { laidOut: before } = await relabelSequence(board, () => {});
+    const span = spanOf(before, "m1");
+    expect(span).toBeLessThan(260);
+    const { laidOut, overflow } = await relabelSequence(board, (t) => {
+      (t.edges[0] as { label: string }).label = "注".repeat(20);
+    });
+    const label = messageLabel(laidOut, "m1");
+    expect(label.height).toBe(messageLabel(before, "m1").height);
+    for (const width of lineWidths(label.text)) expect(width).toBeLessThanOrEqual(span);
+    expect(overflow).toEqual([]);
+  });
+
+  it("keeps a translation on one line when the space between its lifelines is wider than 260", async () => {
+    const board = sequence();
+    const { laidOut: before } = await relabelSequence(board, () => {});
+    // From the API to the database, across the payment gateway's column.
+    const span = spanOf(before, "m4");
+    const text = "注".repeat(22);
+    expect(measureText(`4. ${text}`, SMALL_FONT_SIZE).width).toBeGreaterThan(260);
+    expect(measureText(`4. ${text}`, SMALL_FONT_SIZE).width).toBeLessThanOrEqual(span);
+    const { laidOut, overflow } = await relabelSequence(board, (t) => {
+      (t.edges.find((e) => e.id === "m4") as { label: string }).label = text;
+    });
+    expect(messageLabel(laidOut, "m4").text).not.toContain("\n");
+    expect(overflow).toEqual([]);
+  });
+
+  it("lists a message that needs more lines than its source in the space it has", async () => {
+    const board = sequence();
+    const { laidOut: before } = await relabelSequence(board, () => {});
+    const { overflow } = await relabelSequence(board, (t) => {
+      (t.edges.find((e) => e.id === "m4") as { label: string }).label = "注".repeat(200);
+    });
+    const spilled = overflow.find((o) => o.id === "m4") as TextOverflow;
+    expect(spilled.key).toBe("edges.m4.label");
+    expect(spilled.room.width).toBe(spanOf(before, "m4"));
+    expect(spilled.needed.width).toBeLessThanOrEqual(spilled.room.width);
+    expect(spilled.needed.height).toBeGreaterThan(spilled.room.height);
+  });
+
+  it("gives a guard the room of its frame, not of its source guard", async () => {
+    const board = sequence();
+    const { laidOut: before } = await relabelSequence(board, () => {});
+    const { laidOut, overflow } = await relabelSequence(board, (t) => {
+      const pay = t.fragments?.find((f) => f.id === "pay");
+      (pay?.operands[0] as { guard: string }).guard = "注".repeat(30);
+      (pay?.operands[1] as { guard: string }).guard = "注".repeat(30);
+    });
+    const frame = fragmentOf(laidOut, "pay");
+    for (const id of ["ok", "declined"]) {
+      const guard = guardOf(laidOut, "pay", id);
+      expect(guard.width).toBeGreaterThan(guardOf(before, "pay", id).width);
+      expect(guard.text).not.toContain("\n");
+      expect(guard.x + guard.width).toBeLessThanOrEqual(frame.x + frame.width);
+    }
+    expect(overflow).toEqual([]);
+  });
+
+  it("lists a guard wider than its frame, with the room up to the frame's edge", async () => {
+    const board = sequence();
+    const { laidOut, overflow } = await relabelSequence(board, (t) => {
+      const lines = t.fragments?.find((f) => f.id === "lines");
+      (lines?.operands[0] as { guard: string }).guard = "注".repeat(60);
+    });
+    const frame = fragmentOf(laidOut, "lines");
+    const guard = guardOf(laidOut, "lines", "each");
+    const spilled = overflow.find((o) => o.id === "each") as TextOverflow;
+    expect(spilled.key).toBe("operands.each.guard");
+    expect(spilled.room.width).toBe(frame.x + frame.width - 6 - guard.x);
+    expect(spilled.needed.height).toBeGreaterThan(spilled.room.height);
+    for (const width of lineWidths(guard.text))
+      expect(width).toBeLessThanOrEqual(spilled.room.width);
+  });
+
+  it("moves the first guard after a fragment label that grew, so the two never overlap", async () => {
+    const board = sequence((raw) => {
+      (raw.fragments[0] as { label?: string }).label = "payment";
+    });
+    const { laidOut: before } = await relabelSequence(board, () => {});
+    const { laidOut, overflow } = await relabelSequence(board, (t) => {
+      const pay = t.fragments?.find((f) => f.id === "pay") as NonNullable<Board["fragments"]>[0];
+      pay.label = "注".repeat(12);
+    });
+    const frame = fragmentOf(laidOut, "pay");
+    const label = frame.label as LaidOutText;
+    const guard = guardOf(laidOut, "pay", "ok");
+    expect(label.width).toBeGreaterThan((fragmentOf(before, "pay").label as LaidOutText).width);
+    expect(guard.x).toBeGreaterThanOrEqual(label.x + label.width);
+    expect(guard.x + guard.width).toBeLessThanOrEqual(frame.x + frame.width);
+    expect(guard.text).toBe(guardOf(before, "pay", "ok").text);
+    // The divider's guard does not share the header row: it stays where it was.
+    expect(guardOf(laidOut, "pay", "declined")).toEqual(guardOf(before, "pay", "declined"));
+    expect(overflow).toEqual([]);
+  });
+
+  it("draws no two texts of a translated sequence board over each other unless one is listed", async () => {
+    const board = load("place-order-handler");
+    const laidOut = await layoutBoard(board);
+    const result = relabelLayout({
+      laidOut,
+      source: board,
+      translated: translateAll(board),
+      words: BOARD_WORDS.ja,
+    });
+    const listed = new Set(result.overflow.map((o) => o.id));
+    const boxes: Array<{ id: string; box: LaidOutText | LaidOutBoard["nodes"][number] }> = [];
+    for (const node of result.laidOut.nodes) boxes.push({ id: node.id, box: node });
+    for (const edge of result.laidOut.edges)
+      if (edge.label) boxes.push({ id: edge.id, box: edge.label });
+    for (const fragment of result.laidOut.sequence?.fragments ?? []) {
+      boxes.push({ id: fragment.id, box: fragment.tag });
+      if (fragment.label) boxes.push({ id: fragment.id, box: fragment.label });
+      for (const operand of fragment.operands) {
+        if (operand.guard) boxes.push({ id: operand.id, box: operand.guard });
+      }
+    }
+    const overlap = (a: (typeof boxes)[number]["box"], b: (typeof boxes)[number]["box"]) =>
+      a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+    const hits: string[] = [];
+    boxes.forEach((a, i) => {
+      for (const b of boxes.slice(i + 1)) {
+        if (overlap(a.box, b.box) && !listed.has(a.id) && !listed.has(b.id)) {
+          hits.push(`${a.id} × ${b.id}`);
+        }
+      }
+    });
+    expect(hits).toEqual([]);
   });
 });
