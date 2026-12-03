@@ -35,6 +35,11 @@ export const LIMITS = {
   overlayBytes: 1024 * 1024,
   /** a translation file's size in bytes: a 500-node board whose details are 2000 characters */
   translationBytes: 2 * 1024 * 1024,
+  /**
+   * translations drawn for one board: each is laid out and rendered on the server's main thread,
+   * outside the worker's time limit
+   */
+  translationsPerBoard: 8,
   /** points of one drawn note (a line, an arrow or a freehand stroke) */
   notePoints: 5000,
 } as const;

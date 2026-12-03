@@ -1,6 +1,12 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { buildTranslation, parseBoard, sourceHash, translatableTexts } from "@groundboard/schema";
+import {
+  buildTranslation,
+  LIMITS,
+  parseBoard,
+  sourceHash,
+  translatableTexts,
+} from "@groundboard/schema";
 import { describe, expect, test } from "vitest";
 import { renderBoard, SOURCES_NOT_CHECKED, validateBoard } from "./pipeline.ts";
 
@@ -238,6 +244,21 @@ describe("translations", () => {
     expect(status("vi")).toBeUndefined();
     expect(otherWarnings(result.warnings)).toEqual([]);
   });
+
+  test("draws at most a board's limit of translations, and names the ones left out", async () => {
+    const board = load("checkout-flow");
+    const langs = ["zh", "vi", "pt", "ko", "ja", "it", "fr", "es", "en", "de"];
+    const result = await renderBoard(board, {
+      checkSourcesRoot: repoRoot,
+      translations: await Promise.all(langs.map((lang) => translate(board, lang, lang))),
+    });
+    expect(Object.keys(result.translations ?? {}).sort()).toEqual(
+      ["de", "en", "es", "fr", "it", "ja", "ko", "pt"].slice(0, LIMITS.translationsPerBoard),
+    );
+    expect(result.warnings).toContain(
+      `2 translation(s) not drawn, more than ${LIMITS.translationsPerBoard} per board: vi, zh`,
+    );
+  }, 60_000);
 
   test("without translations the result has no translations field", async () => {
     const result = await renderBoard(load("checkout-flow"), { checkSourcesRoot: repoRoot });

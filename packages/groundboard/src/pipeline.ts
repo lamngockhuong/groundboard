@@ -18,6 +18,7 @@ import {
 import {
   type Board,
   type Issue,
+  LIMITS,
   lintBoardText,
   lintOverlayText,
   lintUnknownFields,
@@ -191,7 +192,15 @@ export async function renderBoard(
   const scene = renderExcalidraw(overlaid.laidOut, board, renderOptions);
   const translations: Record<string, RenderedTranslation> = {};
   const translationWarnings: string[] = [];
-  for (const translation of options.translations ?? []) {
+  const wanted = [...(options.translations ?? [])].sort((a, b) => a.lang.localeCompare(b.lang));
+  const drawn = wanted.slice(0, LIMITS.translationsPerBoard);
+  if (wanted.length > drawn.length) {
+    const left = wanted.slice(drawn.length).map((t) => t.lang);
+    translationWarnings.push(
+      `${left.length} translation(s) not drawn, more than ${LIMITS.translationsPerBoard} per board: ${left.join(", ")}`,
+    );
+  }
+  for (const translation of drawn) {
     const resolved = await resolveTranslation(board, translation);
     try {
       const patch = renderTranslation({
