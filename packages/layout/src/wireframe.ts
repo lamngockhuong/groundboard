@@ -27,6 +27,8 @@ export const EMPTY_SCREEN_SIZE: Record<Platform, { width: number; height: number
 export const FRAME_TITLE_HEIGHT = 32;
 
 const PADDING = WIREFRAME_PADDING;
+/** Inside an element with children, its caption wraps to its width less this on each side. */
+export const WIRE_CONTAINER_PADDING = PADDING;
 const GAP = WIREFRAME_GAP;
 const TEXT_PAD_X = 10;
 const TEXT_PAD_Y = 8;
@@ -85,6 +87,27 @@ export interface ScreenLayout {
   height: number;
   /** Elements parent before children (depth first), so a renderer draws children on top. */
   boxes: WireBox[];
+}
+
+/**
+ * Where the label of an element without children goes in a box of `boxWidth`: the width it
+ * wraps to, the padding around it, and whether it is centred (a button, an image) or starts
+ * after the role's mark (a checkbox square, an icon circle).
+ */
+export function wireTextRoom(
+  role: ElementRole,
+  boxWidth: number,
+): { limit: number; padX: number; padY: number; mark: number; centred: boolean } {
+  const mark = role === "checkbox" || role === "icon" ? MARK_WIDTH[role] : 0;
+  const padX = role === "text" || role === "link" ? BARE_TEXT_PAD : TEXT_PAD_X;
+  const padY = role === "text" || role === "link" ? BARE_TEXT_PAD : TEXT_PAD_Y;
+  return {
+    limit: Math.max(0, boxWidth - 2 * padX - mark),
+    padX,
+    padY,
+    mark,
+    centred: role === "button" || role === "image",
+  };
 }
 
 /** The label of an element wrapped to the inner width of its box; never a citation. */
@@ -147,15 +170,11 @@ export function layoutScreen(screen: BoardNode, children: Map<string, BoardNode[
       (boxes[index] as WireBox).height = round(height);
       return height;
     }
-    const mark = role === "checkbox" || role === "icon" ? MARK_WIDTH[role] : 0;
-    const padX = role === "text" || role === "link" ? BARE_TEXT_PAD : TEXT_PAD_X;
-    const padY = role === "text" || role === "link" ? BARE_TEXT_PAD : TEXT_PAD_Y;
-    const textWidthLimit = Math.max(0, boxWidth - 2 * padX - mark);
-    const text = elementText(node, textWidthLimit);
+    const { limit, padX, padY, mark, centred } = wireTextRoom(role, boxWidth);
+    const text = elementText(node, limit);
     const size = measureText(text, FONT_SIZE);
     const minHeight = role === "image" && inRow ? IMAGE_IN_ROW_HEIGHT : MIN_HEIGHT[role];
     const height = Math.max(minHeight, size.height + 2 * padY);
-    const centred = role === "button" || role === "image";
     const textX = centred ? x + (boxWidth - size.width) / 2 : x + padX + mark;
     const textY = y + (height - size.height) / 2;
     boxes.push(box(node.id, x, y, boxWidth, height, text, FONT_SIZE, textX, textY, size));

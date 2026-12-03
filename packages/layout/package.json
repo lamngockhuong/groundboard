@@ -9,6 +9,7 @@
     "./layout": "./src/layout.ts",
     "./measure": "./src/measure.ts",
     "./overlay": "./src/overlay.ts",
+    "./relabel": "./src/relabel.ts",
     "./text": "./src/text.ts",
     "./types": "./src/types.ts"
   },

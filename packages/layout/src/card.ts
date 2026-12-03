@@ -47,12 +47,20 @@ export interface CardRow {
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
+/** The width the text, the guard line and the tags of a card row of `rowWidth` wrap to. */
+export function cardRowTextWidth(rowWidth: number): number {
+  return Math.max(60, rowWidth - 2 * ROW_PAD_X);
+}
+
+/** Room around a tag's text inside its outline. */
+export const TAG_TEXT_PAD_X = TAG_PAD_X;
+
 /** Stacks rows from the top of a card, each as tall as its wrapped text. */
 export function layoutCard(rows: readonly CardRow[], width = CARD_WIDTH): ScreenLayout {
   const inner = width - 2 * PADDING;
   const boxes: WireBox[] = [];
   let y = PADDING;
-  const textWidth = Math.max(60, inner - 2 * ROW_PAD_X);
+  const textWidth = cardRowTextWidth(inner);
   for (const row of rows) {
     const text = wrapText(row.text, textWidth, FONT_SIZE);
     const size = measureText(text, FONT_SIZE);

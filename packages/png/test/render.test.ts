@@ -36,6 +36,55 @@ describe("renderPng", () => {
     expect(image.height).toBeGreaterThan(0);
   });
 
+  test("draws a board translated into Japanese, its words in Japanese too", async () => {
+    const { readFileSync: read } = await import("node:fs");
+    const schema = await import("../../schema/src/index.ts");
+    const { BOARD_WORDS, layoutBoard } = await import("../../layout/src/index.ts");
+    const render = await import("../../render-excalidraw/src/index.ts");
+    const parsed = schema.parseBoard(
+      JSON.parse(
+        read(
+          path.resolve(import.meta.dirname, "../../../examples/order-state-machine.board.json"),
+          "utf8",
+        ),
+      ),
+    );
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.error));
+    const board = parsed.value;
+    const entries = new Map<string, { text: string; from: string }>();
+    for (const item of schema.translatableTexts(board)) {
+      entries.set(item.key, {
+        text: `注文の状態 ${item.text}`,
+        from: await schema.sourceHash(item.text),
+      });
+    }
+    const resolved = await schema.resolveTranslation(
+      board,
+      schema.buildTranslation(board, "ja", entries),
+    );
+    const laidOut = await layoutBoard(board);
+    const source = render.renderExcalidraw(laidOut, board);
+    const patch = render.renderTranslation({
+      laidOut,
+      board,
+      scene: source,
+      resolved,
+      words: BOARD_WORDS.ja,
+    });
+    const byId = new Map(patch.elements.map((e) => [e.id, e]));
+    const translated = { ...source, elements: source.elements.map((e) => byId.get(e.id) ?? e) };
+    const options = { maxEdge: 1568, minText: 8 };
+    const [a, b] = await Promise.all([
+      png.renderPng(source as never, options),
+      png.renderPng(translated as never, options),
+    ]);
+    const image = decodePng(b.tiles[0]?.png ?? new Uint8Array());
+    expect(image.width).toBeGreaterThan(0);
+    expect(Buffer.from(b.tiles[0]?.png ?? []).equals(Buffer.from(a.tiles[0]?.png ?? []))).toBe(
+      false,
+    );
+  });
+
   test("draws a small board as one PNG of the planned size, long edge at the cap", async () => {
     const result = await png.renderPng(scene, { maxEdge: 1568, minText: 8 });
     expect(result.tiles).toHaveLength(1);

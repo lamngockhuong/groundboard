@@ -17,7 +17,7 @@ export const REFERENCE_GAP = 120;
 const PAD = 8;
 const CAPTION_GAP = 6;
 /** Narrowest width the caption wraps to, so a small image keeps a readable caption. */
-const MIN_CAPTION_WIDTH = 240;
+export const MIN_CAPTION_WIDTH = 240;
 
 /** What layout needs to reserve a frame's reference: the image size and its caption. */
 export interface ReferenceSize {

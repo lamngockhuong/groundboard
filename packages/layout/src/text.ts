@@ -78,4 +78,27 @@ export function shapeSize(shape: NodeShape, text: TextSize): TextSize {
   }
 }
 
+/**
+ * The room a shape of outer size `size` leaves for its text: the inverse of `shapeSize`. A shape
+ * sized by the wireframe layout, or a bare text, leaves its own size.
+ */
+export function shapeRoom(shape: NodeShape, size: TextSize): TextSize {
+  switch (shape) {
+    case "rectangle":
+      return { width: size.width - 2 * RECT_PADDING_X, height: size.height - 2 * RECT_PADDING_Y };
+    case "ellipse":
+      return {
+        width: (size.width - 8) / Math.SQRT2 - 2 * BOUND_TEXT_PADDING,
+        height: (size.height - 8) / Math.SQRT2 - 2 * BOUND_TEXT_PADDING,
+      };
+    case "diamond":
+      return {
+        width: (size.width - 8) / 2 - 2 * BOUND_TEXT_PADDING,
+        height: (size.height - 8) / 2 - 2 * BOUND_TEXT_PADDING,
+      };
+    default:
+      return { width: size.width, height: size.height };
+  }
+}
+
 export { measureText };

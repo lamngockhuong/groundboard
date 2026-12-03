@@ -5,6 +5,7 @@ import {
   type MessageType,
   messageOrder,
   operandChain,
+  type ParticipantCategory,
 } from "@groundboard/schema";
 import { BOARD_WORDS, type BoardWords } from "./board-words.ts";
 import { measureText, wrapText } from "./measure.ts";
@@ -93,6 +94,19 @@ export function messageText(
   const suffix = edge.messageType === "async" ? words.asyncSuffix : "";
   return wrapText(`${number}. ${label}${suffix}`.trim(), MAX_TEXT_WIDTH, SMALL_FONT_SIZE);
 }
+
+/** The width a participant's box of `width` leaves for its label and caption. */
+export function participantTextWidth(
+  width: number,
+  category: ParticipantCategory | undefined,
+): number {
+  return width - 2 * HEAD_PAD_X - (category === "person" ? PERSON_FIGURE : 0);
+}
+
+/** Space between a participant's label and its caption. */
+export const PARTICIPANT_CAPTION_GAP = CAPTION_GAP;
+/** Space between a message's label and its arrow, on each side of the label. */
+export const MESSAGE_LABEL_PAD = LABEL_PAD;
 
 const textBox = (text: string, fontSize: number, x: number, y: number): LaidOutText => {
   const size = measureText(text, fontSize);
