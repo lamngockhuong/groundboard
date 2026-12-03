@@ -1,3 +1,5 @@
+import { type OriginalTexts, type TranslationState, translationStates } from "./content-lang.ts";
+
 export interface CodeCitation {
   kind?: "code";
   id: string;
@@ -59,6 +61,13 @@ export type Grounding = "code" | "spec" | "none";
 export interface NodeCitations {
   /** The board node id; for an arrow, its `from` is unknown, so this is the edge id. */
   nodeId: string;
+  /**
+   * Shown in a language: whether each of its texts (label, detail, action, unresolved, guard)
+   * is a current translation, or its source because the translation is out of date or absent.
+   */
+  translation?: Record<string, TranslationState>;
+  /** Shown in a language: its texts as written, where they differ from the ones shown. */
+  original?: OriginalTexts;
   /** Set for an arrow. */
   edgeId?: string;
   kind: string;
@@ -286,6 +295,7 @@ export function nodeCitations(element: ElementLike): NodeCitations | null {
     ...(data.manual === true ? { manual: true } : {}),
     ...(prior.length > 0 ? { priorSources: prior } : {}),
     ...(Array.isArray(data.guards) ? { guards: data.guards.flatMap(toGuard) } : {}),
+    ...translationOf(element),
   };
   if (typeof data.nodeId === "string") return { nodeId: data.nodeId, ...common };
   // An operand of a fragment: its frame, its tag, its guard or its divider.
@@ -302,6 +312,11 @@ export function nodeCitations(element: ElementLike): NodeCitations | null {
     return { nodeId: data.edgeId, edgeId: data.edgeId, ...common };
   }
   return null;
+}
+
+function translationOf(element: ElementLike): Pick<NodeCitations, "translation"> {
+  const states = translationStates(element);
+  return Object.keys(states).length > 0 ? { translation: states } : {};
 }
 
 function toGuard(value: unknown): Array<{ name: string; sources: Citation[] }> {

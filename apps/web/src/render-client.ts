@@ -1,10 +1,16 @@
 import type { Issue } from "./api.ts";
+import { type BoardTranslation, toBoardTranslations } from "./content-lang.ts";
 import { t } from "./i18n.ts";
 import { type Scene, toScene } from "./input.ts";
 import type { LocalRenderResult } from "./local-render.ts";
 
 export type RenderResult =
-  | { status: "ok"; scene: Scene; warnings: string[] }
+  | {
+      status: "ok";
+      scene: Scene;
+      warnings: string[];
+      translations?: Record<string, BoardTranslation>;
+    }
   | { status: "invalid"; issues: Issue[]; warnings: string[] }
   | { status: "error"; message: string };
 
@@ -51,7 +57,11 @@ function startWorker(): Worker {
   return started;
 }
 
-function renderInWorker(board: unknown, overlay: unknown): Promise<LocalRenderResult> {
+function renderInWorker(
+  board: unknown,
+  overlay: unknown,
+  translations: Record<string, unknown> | undefined,
+): Promise<LocalRenderResult> {
   worker ??= startWorker();
   const id = ++nextId;
   const running = worker;
@@ -60,26 +70,35 @@ function renderInWorker(board: unknown, overlay: unknown): Promise<LocalRenderRe
       if (worker === running) stopWorker({ status: "error", message: t("render.timeout") });
     }, RENDER_TIMEOUT_MS);
     pending.set(id, { resolve, timer });
-    running.postMessage({ id, board, overlay });
+    running.postMessage({ id, board, overlay, translations });
   });
 }
 
-async function renderInPage(board: unknown, overlay: unknown): Promise<LocalRenderResult> {
+async function renderInPage(
+  board: unknown,
+  overlay: unknown,
+  translations: Record<string, unknown> | undefined,
+): Promise<LocalRenderResult> {
   const { renderBoardLocally } = await import("./local-render.ts");
-  return renderBoardLocally(board, overlay);
+  return renderBoardLocally(board, overlay, translations);
 }
 
 /**
  * Validates, lays out and renders a board IR in the browser, in a worker when the page can
- * start one, with its layout overlay applied when one is given. Never throws.
+ * start one, with its layout overlay applied when one is given, and each translation given (its
+ * file's JSON, by language) drawn as a patch of the scene. Never throws.
  */
-export async function renderBoard(board: unknown, overlay?: unknown): Promise<RenderResult> {
+export async function renderBoard(
+  board: unknown,
+  overlay?: unknown,
+  translations?: Record<string, unknown>,
+): Promise<RenderResult> {
   let result: LocalRenderResult;
   try {
     result =
       typeof Worker === "function"
-        ? await renderInWorker(board, overlay)
-        : await renderInPage(board, overlay);
+        ? await renderInWorker(board, overlay, translations)
+        : await renderInPage(board, overlay, translations);
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
     return { status: "error", message: t("render.failed", { error: detail }) };
@@ -91,6 +110,18 @@ export async function renderBoard(board: unknown, overlay?: unknown): Promise<Re
   }
   const scene = toScene(result.scene);
   return scene
-    ? { status: "ok", scene, warnings: result.warnings }
+    ? {
+        status: "ok",
+        scene,
+        warnings: result.warnings,
+        ...(result.translations
+          ? {
+              translations: toBoardTranslations(
+                result.translations,
+                (elements) => toScene({ elements })?.elements ?? [],
+              ),
+            }
+          : {}),
+      }
     : { status: "error", message: t("render.failed", { error: "no elements" }) };
 }

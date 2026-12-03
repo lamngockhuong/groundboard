@@ -7,10 +7,13 @@ import {
   lintBoardText,
   type NodeKind,
   parseBoard,
+  parseTranslation,
   refProblems,
   refsOf,
+  resolveTranslation,
 } from "@groundboard/schema";
 import type { AtlasBoard, AtlasBoardKind, AtlasIndex, AtlasRef } from "./api.ts";
+import { isLangCode } from "./content-lang.ts";
 import type { LibraryEntry } from "./library.ts";
 import { SLUG_PATTERN } from "./route.ts";
 
@@ -114,6 +117,7 @@ export function buildLibraryIndex(entries: readonly LibraryEntry[]): AtlasIndex 
       status: "ok",
       layoutFrom,
       tags: [...new Set(board.tags ?? [])],
+      ...(board.lang !== undefined ? { lang: board.lang } : {}),
       ...(isSequenceBoard(board) ? { sequence: true as const } : {}),
       uncheckedSources: board.sources.filter((s) => !isCheckable(s)).length,
       grounding: countGrounding(claims),
@@ -167,4 +171,65 @@ export function buildLibraryIndex(entries: readonly LibraryEntry[]): AtlasIndex 
     (slug) => kinds.get(slug),
   );
   return { boards, refs: sortedRefs, problems };
+}
+
+/**
+ * The index with what the stored translations give it, as the server's atlas lists them: each
+ * board's languages with its counts and its title where current, each ref's label in a language,
+ * and every language some board has. A translation that does not parse, or whose `lang` differs
+ * from the language it was stored under, is left out. Apart from `buildLibraryIndex`, because
+ * comparing a translation with its board hashes the board's text, which the browser does
+ * asynchronously.
+ */
+export async function withLibraryTranslations(
+  index: AtlasIndex,
+  entries: readonly LibraryEntry[],
+): Promise<AtlasIndex> {
+  const languages = new Set<string>();
+  const byBoard = new Map<string, NonNullable<AtlasBoard["translations"]>>();
+  /** A node's label in each language, by `<slug> <node id>`. */
+  const labels = new Map<string, Record<string, string>>();
+  for (const entry of entries) {
+    if (entry.input.type !== "board" || !entry.translations) continue;
+    const parsed = parseBoard(entry.input.board);
+    if (!parsed.ok) continue;
+    const board = parsed.value;
+    const translations: NonNullable<AtlasBoard["translations"]> = {};
+    for (const [lang, value] of Object.entries(entry.translations)) {
+      const translation = parseTranslation(value);
+      if (!isLangCode(lang) || !translation.ok || translation.value.lang !== lang) continue;
+      const resolved = await resolveTranslation(board, translation.value);
+      languages.add(lang);
+      translations[lang] = {
+        ...(resolved.states["board.title"] === "fresh"
+          ? { title: resolved.texts["board.title"] as string }
+          : {}),
+        coverage: resolved.coverage,
+      };
+      for (const node of board.nodes) {
+        const text = resolved.texts[`nodes.${node.id}.label`];
+        if (text === undefined) continue;
+        const key = `${entry.slug} ${node.id}`;
+        labels.set(key, { ...labels.get(key), [lang]: text });
+      }
+    }
+    if (Object.keys(translations).length > 0) byBoard.set(entry.slug, translations);
+  }
+  if (languages.size === 0) return { ...index, languages: [] };
+  return {
+    ...index,
+    boards: index.boards.map((b) => {
+      const translations = byBoard.get(b.slug);
+      return translations ? { ...b, translations } : b;
+    }),
+    refs: index.refs.map((ref) => ({
+      ...ref,
+      definedIn: ref.definedIn.map((place) => {
+        const label =
+          place.label === undefined ? undefined : labels.get(`${place.slug} ${place.nodeId}`);
+        return label ? { ...place, labels: label } : place;
+      }),
+    })),
+    languages: [...languages].sort(),
+  };
 }

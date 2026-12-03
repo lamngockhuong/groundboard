@@ -4,9 +4,16 @@ import { renderBoardLocally } from "./local-render.ts";
 
 declare const self: DedicatedWorkerGlobalScope;
 
-self.onmessage = async (event: MessageEvent<{ id: number; board: unknown; overlay?: unknown }>) => {
-  const { id, board, overlay } = event.data;
-  const result = await renderBoardLocally(board, overlay).catch((error: unknown) => ({
+self.onmessage = async (
+  event: MessageEvent<{
+    id: number;
+    board: unknown;
+    overlay?: unknown;
+    translations?: Record<string, unknown>;
+  }>,
+) => {
+  const { id, board, overlay, translations } = event.data;
+  const result = await renderBoardLocally(board, overlay, translations).catch((error: unknown) => ({
     status: "error" as const,
     message: error instanceof Error ? error.message : String(error),
   }));

@@ -35,6 +35,76 @@ interface SourcePanelProps {
   onOpen?: (place: AtlasPlace) => void;
   /** Selects a node or a message of the board on screen, as a deep link would. */
   onFocus?: (id: string) => void;
+  /** The language the board's text is shown in, when a translation is on screen. */
+  textLang?: string;
+  /** The language the board is written in, when it says. */
+  sourceLang?: string;
+}
+
+/** The languages of a selected item's texts: what screen readers pronounce them in. */
+interface TextLangs {
+  shown?: string | undefined;
+  source?: string | undefined;
+}
+
+/** The language a field of a node is shown in: the translation's when current, else the source's. */
+function langOf(node: NodeCitations, field: string, langs: TextLangs): string | undefined {
+  return node.translation?.[field] === "fresh" ? langs.shown : langs.source;
+}
+
+const ORIGINAL_ORDER = [
+  ["label", null],
+  ["action", "sources.action"],
+  ["unresolved", "sources.unresolved"],
+  ["detail", null],
+  ["guard", "sequence.guard"],
+] as const;
+
+/**
+ * Shown in a language: whether any text of the item is out of date or not translated (each
+ * then shows its source), and the texts as written, one click away.
+ */
+function TranslationNote({ node, langs }: { node: NodeCitations; langs: TextLangs }) {
+  const states = Object.values(node.translation ?? {});
+  const original = node.original;
+  const stale = states.includes("stale");
+  const missing = states.includes("missing");
+  if (!stale && !missing && original === undefined) return null;
+  return (
+    <div className="panel-block translation-note">
+      {stale || missing ? (
+        <p className="translation-states">
+          {stale ? (
+            <span className="badge translation-stale" title={t("sources.translationStaleTitle")}>
+              {t("sources.translationStale")}
+              <span className="visually-hidden">: {t("sources.translationStaleTitle")}</span>
+            </span>
+          ) : null}
+          {missing ? (
+            <span className="badge" title={t("sources.translationMissingTitle")}>
+              {t("sources.translationMissing")}
+              <span className="visually-hidden">: {t("sources.translationMissingTitle")}</span>
+            </span>
+          ) : null}
+        </p>
+      ) : null}
+      {original !== undefined ? (
+        <details className="original-text">
+          <summary>{t("sources.original")}</summary>
+          {ORIGINAL_ORDER.map(([field, heading]) => {
+            const text = original[field];
+            if (text === undefined) return null;
+            return (
+              <p key={field}>
+                {heading ? <strong>{t(heading)} </strong> : null}
+                <span lang={langs.source}>{text}</span>
+              </p>
+            );
+          })}
+        </details>
+      ) : null}
+    </div>
+  );
 }
 
 const NO_MISSING: ReadonlySet<string> = new Set();
@@ -500,6 +570,7 @@ function NodeSources({
   missingFlows,
   onOpen,
   onFocus,
+  langs,
 }: {
   node: NodeCitations;
   atlas: AtlasIndex | null;
@@ -508,6 +579,7 @@ function NodeSources({
   missingFlows: ReadonlySet<string>;
   onOpen?: (place: AtlasPlace) => void;
   onFocus?: (id: string) => void;
+  langs: TextLangs;
 }) {
   const isEdge = node.edgeId !== undefined;
   const isMessage = node.kind === "message";
@@ -523,7 +595,11 @@ function NodeSources({
   return (
     <section className="node-sources">
       <h3 className="node-head">
-        {title ? <span className="node-label">{title}</span> : null}
+        {title ? (
+          <span className="node-label" lang={langOf(node, "label", langs)}>
+            {title}
+          </span>
+        ) : null}
         <span className="node-meta">
           <span className="node-id">{node.nodeId}</span>
           {node.kind ? <span className="kind">{kindLabel(node)}</span> : null}
@@ -553,15 +629,22 @@ function NodeSources({
       ) : null}
       {node.action ? (
         <p className="action">
-          <strong>{t("sources.action")}</strong> {node.action}
+          <strong>{t("sources.action")}</strong>{" "}
+          <span lang={langOf(node, "action", langs)}>{node.action}</span>
         </p>
       ) : null}
       {node.unresolved ? (
         <p className="unresolved">
-          <strong>{t("sources.unresolved")}</strong> {node.unresolved}
+          <strong>{t("sources.unresolved")}</strong>{" "}
+          <span lang={langOf(node, "unresolved", langs)}>{node.unresolved}</span>
         </p>
       ) : null}
-      {node.detail ? <p className="detail">{node.detail}</p> : null}
+      {node.detail ? (
+        <p className="detail" lang={langOf(node, "detail", langs)}>
+          {node.detail}
+        </p>
+      ) : null}
+      <TranslationNote node={node} langs={langs} />
 
       <div className="panel-block">
         <h4 className="panel-section">
@@ -704,7 +787,10 @@ export function SourcePanel({
   missingFlows = NO_MISSING,
   onOpen,
   onFocus,
+  textLang,
+  sourceLang,
 }: SourcePanelProps) {
+  const langs: TextLangs = { shown: textLang, source: sourceLang };
   const stale = staleSourceIds?.length ? new Set(staleSourceIds) : NO_STALE;
   return (
     <aside className="source-panel" aria-label={t("sources.panel")}>
@@ -732,6 +818,7 @@ export function SourcePanel({
             missingFlows={missingFlows}
             onOpen={onOpen}
             onFocus={onFocus}
+            langs={langs}
           />
         ))
       )}

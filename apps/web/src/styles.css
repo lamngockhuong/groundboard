@@ -3161,6 +3161,69 @@ dialog::backdrop {
   background: var(--warn);
 }
 
+/* How much of the atlas a language covers: a bar of the texts translated, the counts in words. */
+.coverage-card {
+  display: grid;
+  gap: 0.5rem;
+  padding: 1rem 1.25rem;
+}
+
+.coverage-card p,
+.coverage-card ul {
+  margin: 0;
+}
+
+.coverage-card ul {
+  padding-left: 1.1rem;
+}
+
+.coverage-bar {
+  width: 100%;
+  height: 0.6rem;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface-2);
+  appearance: none;
+}
+
+.coverage-bar::-webkit-progress-bar {
+  background: var(--surface-2);
+}
+
+.coverage-bar::-webkit-progress-value {
+  background: var(--ok);
+}
+
+.coverage-bar::-moz-progress-bar {
+  background: var(--ok);
+}
+
+/* A selected item shown in a language: its translation's state and its text as written. */
+.translation-note {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.translation-states {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+}
+
+.original-text summary {
+  cursor: pointer;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.original-text p {
+  margin: 0.35rem 0 0;
+  overflow-wrap: anywhere;
+}
+
 .grounding-legend {
   display: flex;
   flex-wrap: wrap;

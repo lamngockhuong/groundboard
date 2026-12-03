@@ -148,6 +148,9 @@ export async function buildBoardsZip(source: ZipSource, options: ZipOptions): Pr
           if (read.overlay !== null) {
             files.push({ path: `${BOARD_DIR}${slug}.overlay.json`, data: read.overlay });
           }
+          for (const [lang, text] of Object.entries(read.translationFiles)) {
+            files.push({ path: `${BOARD_DIR}${slug}.${lang}.json`, data: text });
+          }
         } else {
           // Written by a groundboard that did not embed the board files yet.
           errors.push(`${slug}.board.json: not included (export the atlas again to include it)`);
@@ -179,6 +182,12 @@ export async function buildBoardsZip(source: ZipSource, options: ZipOptions): Pr
             files.push({
               path: `${BOARD_DIR}${entry.slug}.overlay.json`,
               data: `${JSON.stringify(entry.overlay, null, 2)}\n`,
+            });
+          }
+          for (const [lang, translation] of Object.entries(entry.translations ?? {})) {
+            files.push({
+              path: `${BOARD_DIR}${entry.slug}.${lang}.json`,
+              data: `${JSON.stringify(translation, null, 2)}\n`,
             });
           }
           if (extras && options.render) {
