@@ -145,9 +145,17 @@ export function sourceLink(repo: Board["repo"], source: BoardSource): string | n
   }
 }
 
+/** `url` without the slashes it ends with, cut by a scan back from its end. */
+function withoutTrailingSlashes(url: string): string {
+  let end = url.length;
+  while (end > 0 && url[end - 1] === "/") end--;
+  return url.slice(0, end);
+}
+
 function blobLink(repo: Board["repo"], filePath: string, anchor: string): string | null {
   if (!repo?.url || !repo.commit) return null;
-  const base = repo.url.replace(/\/+$/, "").replace(/\.git$/, "");
+  const trimmed = withoutTrailingSlashes(repo.url);
+  const base = trimmed.endsWith(".git") ? trimmed.slice(0, -".git".length) : trimmed;
   const encoded = filePath.split("/").map(encodeURIComponent).join("/");
   return `${base}/blob/${repo.commit}/${encoded}${anchor}`;
 }

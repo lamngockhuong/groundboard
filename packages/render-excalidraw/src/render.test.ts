@@ -155,6 +155,18 @@ describe("links and status", () => {
     expect(sourceLink({ url: "https://github.com/o/r.git", commit: "abc1234" }, source)).toBe(
       "https://github.com/o/r/blob/abc1234/src/a%20b%23c.ts#L4-L6",
     );
+    // Trailing slashes go, then a `.git` suffix; a long run of them is cut in one pass.
+    for (const url of ["https://github.com/o/r/", "https://github.com/o/r.git///"]) {
+      expect(sourceLink({ url, commit: "abc1234" }, source), url).toBe(
+        "https://github.com/o/r/blob/abc1234/src/a%20b%23c.ts#L4-L6",
+      );
+    }
+    expect(sourceLink({ url: "https://github.com/o/r/.git/", commit: "c" }, source)).toBe(
+      "https://github.com/o/r//blob/c/src/a%20b%23c.ts#L4-L6",
+    );
+    expect(sourceLink({ url: `https://h${"/".repeat(100_000)}`, commit: "c" }, source)).toBe(
+      "https://h/blob/c/src/a%20b%23c.ts#L4-L6",
+    );
     expect(sourceLink({ url: "https://github.com/o/r" }, source)).toBeNull();
     expect(sourceLink(undefined, source)).toBeNull();
     const figma = { id: "f", kind: "figma" as const, fileKey: "AbCdEf0123456789", nodeId: "12:34" };
