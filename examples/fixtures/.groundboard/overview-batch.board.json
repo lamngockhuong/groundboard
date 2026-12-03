@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "lang": "en",
   "title": "Shop background jobs",
   "question": "Which jobs run in the background, what starts them and what do they touch?",
   "tags": ["Jobs"],

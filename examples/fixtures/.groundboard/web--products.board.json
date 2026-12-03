@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "lang": "en",
   "title": "Product detail screen",
   "question": "What is on the product detail screen and what does Add to cart do?",
   "tags": ["Web", "Checkout"],

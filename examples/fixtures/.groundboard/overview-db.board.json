@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "lang": "en",
   "title": "Shop database",
   "question": "Which tables does the shop keep, and how do they relate?",
   "tags": ["Data"],

@@ -1,4 +1,12 @@
-import { cpSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseBoard, sourceHash } from "@groundboard/schema";
@@ -17,6 +25,15 @@ beforeEach(() => {
   root = realpathSync(mkdtempSync(path.join(tmpdir(), "groundboard-translate-")));
   dir = path.join(root, ".groundboard");
   cpSync(path.join(fixtures, ".groundboard"), dir, { recursive: true });
+  // The atlas as a team has it before translating: no board says its language, none has a
+  // translation. The example atlas has both, to show them.
+  for (const name of readdirSync(dir)) {
+    const file = path.join(dir, name);
+    if (/^[^.]+\.[a-z]{2,3}(-[A-Z]{2})?\.json$/.test(name)) rmSync(file);
+    else if (name.endsWith(".board.json")) {
+      writeFileSync(file, readFileSync(file, "utf8").replace(/\n {2}"lang": "[^"]+",/, ""));
+    }
+  }
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
