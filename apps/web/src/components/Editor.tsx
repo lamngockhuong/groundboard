@@ -768,7 +768,7 @@ export default function Editor({
     return () => {
       cancelled = true;
     };
-  }, [api, sceneReady, shownLang, shownElements, originals]);
+  }, [api, sceneReady, shownLang, shownElements, originals, patch?.untranslated]);
 
   // Edit mode: only movable boxes and notes can be picked up, and edits go through the panel.
   useEffect(() => {
