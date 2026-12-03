@@ -35,6 +35,8 @@ export interface BoardTranslation {
   elements: readonly unknown[];
   coverage: TranslationCoverage;
   overflow: TextOverflow[];
+  /** Items none of whose texts is translated (`node:<id>`, `edge:<id>`...): left unmarked. */
+  untranslated: readonly string[];
 }
 
 /** Whether a text on an element is a current translation, out of date, or not translated. */
@@ -77,6 +79,9 @@ export function toBoardTranslations(
             .filter(isRecord)
             .filter((o) => typeof o.id === "string" && typeof o.part === "string")
             .map((o) => ({ id: o.id as string, part: o.part as string }))
+        : [],
+      untranslated: Array.isArray(entry.untranslated)
+        ? entry.untranslated.filter((key): key is string => typeof key === "string")
         : [],
     };
   }
@@ -296,6 +301,41 @@ export function withContentOf<T extends { id: string }>(
     return next as unknown as T;
   });
   return changed ? out : current;
+}
+
+/** How a translation names the item a selected node, arrow, operand or column belongs to. */
+function itemKey(citation: {
+  nodeId: string;
+  edgeId?: string;
+  operandId?: string;
+  column?: string;
+}): string {
+  if (citation.edgeId !== undefined) return `edge:${citation.edgeId}`;
+  if (citation.operandId !== undefined) return `operand:${citation.operandId}`;
+  if (citation.column !== undefined) return `column:${citation.nodeId}/${citation.column}`;
+  return `node:${citation.nodeId}`;
+}
+
+/**
+ * Shown in a language: the selected items none of whose texts is translated say so. Their
+ * elements carry no state, to keep the translation's patch small.
+ */
+export function withUntranslated<
+  T extends {
+    nodeId: string;
+    edgeId?: string;
+    operandId?: string;
+    column?: string;
+    translation?: Record<string, TranslationState>;
+  },
+>(citations: T[], untranslated: readonly string[]): T[] {
+  if (untranslated.length === 0) return citations;
+  const keys = new Set(untranslated);
+  return citations.map((c) =>
+    c.translation === undefined && keys.has(itemKey(c))
+      ? { ...c, translation: { label: "missing" } }
+      : c,
+  );
 }
 
 /** The texts of a selected node or arrow that a translation may change, as the panel shows them. */

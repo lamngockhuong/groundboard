@@ -28,6 +28,12 @@ export interface TranslationInput {
 export interface TranslatedScene {
   elements: ExcalidrawElement[];
   overflow: TextOverflow[];
+  /**
+   * The items none of whose texts is translated, keyed as a reader's selection names them:
+   * `node:<id>`, `edge:<id>`, `operand:<id>`, `column:<table>/<column>`, `group:<id>`. Their
+   * elements carry no state, so an untranslated board's patch is not its whole scene again.
+   */
+  untranslated: string[];
 }
 
 type Data = Record<string, unknown>;
@@ -62,12 +68,15 @@ export function renderTranslation(input: TranslationInput): TranslatedScene {
   const states = translationStates(resolved);
   const before = new Map(scene.elements.map((e) => [e.id, e]));
   const elements: ExcalidrawElement[] = [];
+  const untranslated = new Set<string>();
   for (const element of translated.elements) {
     const source = before.get(element.id);
     if (source === undefined) {
       throw new Error(`translated scene has element ${element.id}, which the source scene lacks`);
     }
-    const marked = pinReferenceTag(markTranslation(element, states), source);
+    const mark = markTranslation(element, states);
+    if (mark.untranslated !== undefined) untranslated.add(mark.untranslated);
+    const marked = pinReferenceTag(mark.element, source);
     checkSameShape(source, marked);
     if (JSON.stringify(source) !== JSON.stringify(marked)) elements.push(marked);
   }
@@ -76,7 +85,7 @@ export function renderTranslation(input: TranslationInput): TranslatedScene {
     const missing = scene.elements.find((e) => !ids.has(e.id));
     throw new Error(`translated scene lacks element ${missing?.id ?? "?"} of the source scene`);
   }
-  return { elements, overflow: relabelled.overflow };
+  return { elements, overflow: relabelled.overflow, untranslated: [...untranslated] };
 }
 
 /** What the state of each text of a translation is, by what the scene's custom data names. */
@@ -111,32 +120,50 @@ function translationStates(resolved: ResolvedTranslation) {
   };
 }
 
-/** The element with the states of the texts it carries, when it carries any. */
+/**
+ * The element with the states of the texts it carries, when any of them is translated, current
+ * or out of date. An element whose texts are all missing is left as the source drew it, and the
+ * item it belongs to is named instead.
+ */
 function markTranslation(
   element: ExcalidrawElement,
   states: ReturnType<typeof translationStates>,
-): ExcalidrawElement {
+): { element: ExcalidrawElement; untranslated?: string } {
   const data = (element.customData as Data | undefined)?.groundboard as Data | undefined;
   let translation: Record<string, string> | undefined;
+  let item: string | undefined;
   if (element.id === "title") translation = states.title();
-  else if (data === undefined) return element;
+  else if (data === undefined) return { element };
   else if (typeof data.operandId === "string" && typeof data.fragmentId === "string") {
     translation = states.operand(data.fragmentId, data.operandId);
-  } else if (typeof data.edgeId === "string") translation = states.edge(data.edgeId);
-  else if (typeof data.nodeId === "string" && typeof data.column === "string") {
+    item = `operand:${data.operandId}`;
+  } else if (typeof data.edgeId === "string") {
+    translation = states.edge(data.edgeId);
+    item = `edge:${data.edgeId}`;
+  } else if (typeof data.nodeId === "string" && typeof data.column === "string") {
     translation = states.column(data.nodeId, data.column);
+    item = `column:${data.nodeId}/${data.column}`;
   } else if (typeof data.nodeId === "string" && data.kind !== "ref") {
     translation = states.node(data.nodeId);
-  } else if (typeof data.groupId === "string") translation = states.group(data.groupId);
-  if (translation === undefined) return element;
+    item = `node:${data.nodeId}`;
+  } else if (typeof data.groupId === "string") {
+    translation = states.group(data.groupId);
+    item = `group:${data.groupId}`;
+  }
+  if (translation === undefined) return { element };
+  if (Object.values(translation).every((state) => state === "missing")) {
+    return item === undefined ? { element } : { element, untranslated: item };
+  }
   const customData = (element.customData ?? {}) as Data;
   return {
-    ...element,
-    customData: {
-      ...customData,
-      groundboard: { ...(customData.groundboard as Data), translation },
-    },
-  } as ExcalidrawElement;
+    element: {
+      ...element,
+      customData: {
+        ...customData,
+        groundboard: { ...(customData.groundboard as Data), translation },
+      },
+    } as ExcalidrawElement,
+  };
 }
 
 /**

@@ -76,6 +76,8 @@ export interface RenderedTranslation {
   coverage: TranslationCoverage;
   /** Translated texts that do not fit the room their source had. */
   overflow: TextOverflow[];
+  /** Items none of whose texts is translated: their elements carry no state. */
+  untranslated: string[];
 }
 
 export interface RenderBoardResult {
@@ -204,6 +206,7 @@ export async function renderBoard(
         elements: patch.elements,
         coverage: resolved.coverage,
         overflow: patch.overflow,
+        untranslated: patch.untranslated,
       };
     } catch (error) {
       translationWarnings.push(

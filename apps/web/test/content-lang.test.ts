@@ -15,6 +15,7 @@ import {
   translationStates,
   withContentOf,
   withOriginals,
+  withUntranslated,
 } from "../src/content-lang.ts";
 import type { LibraryEntry } from "../src/library.ts";
 import { buildLibraryIndex, withLibraryTranslations } from "../src/library-index.ts";
@@ -75,6 +76,7 @@ describe("toBoardTranslations", () => {
         elements: [{ id: "a", text: "あ" }, { text: "no id" }, "x", { id: 3 }],
         coverage: { total: 2, fresh: 1, stale: "1", missing: -1 },
         overflow: [{ id: "a", part: "label" }, { id: 1 }],
+        untranslated: ["node:b", 7],
       },
       "not a code": { elements: [] },
       vi: { elements: "nope" },
@@ -83,6 +85,7 @@ describe("toBoardTranslations", () => {
     expect(read.ja?.elements).toEqual([{ id: "a", text: "あ" }]);
     expect(read.ja?.coverage).toEqual({ total: 2, fresh: 1, stale: 0, missing: 0 });
     expect(read.ja?.overflow).toEqual([{ id: "a", part: "label" }]);
+    expect(read.ja?.untranslated).toEqual(["node:b"]);
     expect(toBoardTranslations(null)).toEqual({});
   });
 
@@ -166,6 +169,27 @@ describe("translationStates", () => {
       }),
     ).toEqual({ label: "fresh", detail: "stale" });
     expect(translationStates({ customData: null })).toEqual({});
+  });
+});
+
+describe("withUntranslated", () => {
+  it("marks the selected items the translation names as untranslated, and only those", () => {
+    const citations = [
+      { nodeId: "a" },
+      { nodeId: "e", edgeId: "e" },
+      { nodeId: "t", column: "status" },
+      { nodeId: "b", translation: { label: "fresh" as const } },
+      { nodeId: "c" },
+    ];
+    const marked = withUntranslated(citations, ["node:a", "edge:e", "column:t/status", "node:b"]);
+    expect(marked.map((c) => c.translation)).toEqual([
+      { label: "missing" },
+      { label: "missing" },
+      { label: "missing" },
+      { label: "fresh" },
+      undefined,
+    ]);
+    expect(withUntranslated(citations, [])).toBe(citations);
   });
 });
 

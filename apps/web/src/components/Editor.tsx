@@ -28,6 +28,7 @@ import {
   languageName,
   withContentOf,
   withOriginals,
+  withUntranslated,
 } from "../content-lang.ts";
 import { downloadBlob } from "../download.ts";
 import { EditHistory } from "../edit-history.ts";
@@ -500,7 +501,11 @@ export default function Editor({
         : scene.elements,
     [scene, patch],
   );
-  const shownRef = useRef({ lang: shownLang, elements: shownElements });
+  const shownRef = useRef({
+    lang: shownLang,
+    elements: shownElements,
+    untranslated: patch?.untranslated ?? [],
+  });
   const elementsAtLoad = useRef(shownElements);
 
   // Excalidraw runs `restore()` over initialData, which validates and normalizes every
@@ -732,7 +737,11 @@ export default function Editor({
   fontRef.current = font;
   const appliedElements = useRef(shownElements);
   useEffect(() => {
-    shownRef.current = { lang: shownLang, elements: shownElements };
+    shownRef.current = {
+      lang: shownLang,
+      elements: shownElements,
+      untranslated: patch?.untranslated ?? [],
+    };
     if (!api || !sceneReady || appliedElements.current === shownElements) return;
     appliedElements.current = shownElements;
     const measure = () => {
@@ -986,9 +995,12 @@ export default function Editor({
       onSelectionChange(
         shownRef.current.lang === "source"
           ? citations
-          : withOriginals(
-              citations,
-              selectedCitations(scene.elements as never, appState.selectedElementIds),
+          : withUntranslated(
+              withOriginals(
+                citations,
+                selectedCitations(scene.elements as never, appState.selectedElementIds),
+              ),
+              shownRef.current.untranslated,
             ),
       );
       const items = selectedBoardItems(elements, appState.selectedElementIds);

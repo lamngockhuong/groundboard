@@ -106,31 +106,27 @@ describe.each(FIXTURES)("renderTranslation(%s)", (slug) => {
     );
   });
 
-  it("with no translation at all, changes only the board's own words and marks every text missing", async () => {
+  it("with no translation at all, changes only the board's own words and names every item untranslated", async () => {
     const { board, laidOut, scene, options } = await draw(slug);
     const resolved = await resolveTranslation(
       board,
       await translation(board, "ja", () => undefined),
     );
-    const { elements } = renderTranslation({
-      laidOut,
-      board,
-      scene,
-      resolved,
-      words: BOARD_WORDS.ja,
-      options,
-    });
+    const input = { laidOut, board, scene, resolved, options };
+    const { elements, untranslated } = renderTranslation({ ...input, words: BOARD_WORDS.ja });
     const before = new Map(scene.elements.map((e) => [e.id, e]));
     for (const el of elements) {
-      const translation = data(el)?.translation as Record<string, string> | undefined;
-      if (translation !== undefined) {
-        for (const state of Object.values(translation)) expect(state).toBe("missing");
-      }
+      // Nothing is translated: no element carries a state, so none differs for that alone.
+      expect(data(el)?.translation, el.id).toBeUndefined();
       // A node's label is drawn as it was: only the board's own words changed.
       if (el.id.startsWith("label/")) {
         expect((el as TextElement).text, el.id).toBe((before.get(el.id) as TextElement).text);
       }
     }
+    const nodes = board.nodes.filter((n) => n.kind !== "ref").map((n) => `node:${n.id}`);
+    expect(untranslated).toEqual(expect.arrayContaining(nodes));
+    // In the source's own words, an empty translation changes nothing at all.
+    expect(renderTranslation({ ...input, words: BOARD_WORDS.en }).elements).toEqual([]);
   });
 });
 
