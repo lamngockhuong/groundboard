@@ -72,6 +72,9 @@ expression, queue and event names stay as declared; what you write yourself is f
 
 Write `.groundboard/overview-batch.board.json` with
 `{ "title": "<App> background jobs", "question": "Which jobs run in the background, what starts them and what do they touch?" }`.
+Set `lang` to the language the board's text is written in (`"lang": "en"`, `"vi"`, `"ja"`); keep an
+existing board's `lang` when you rewrite it. Translations into other languages are made with
+`/groundboard:translate`, never written here.
 
 ### 3. Link the jobs
 

@@ -174,6 +174,9 @@ flow board, turn it into a `calls` edge and say so in the report.
 
 Write `.groundboard/api--<resource>.board.json` with
 `{ "title": "<Resource> API", "question": "Which endpoints does the <resource> resource serve?" }`.
+Set `lang` to the language the board's text is written in (`"lang": "en"`, `"vi"`, `"ja"`); keep an
+existing board's `lang` when you rewrite it. Translations into other languages are made with
+`/groundboard:translate`, never written here.
 
 ### 4. Link the screens
 

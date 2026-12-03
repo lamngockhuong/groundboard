@@ -76,6 +76,9 @@ edge.
 
 Write `.groundboard/overview-db.board.json` with
 `{ "title": "<App> database", "question": "Which tables does the app keep, and how do they relate?" }`.
+Set `lang` to the language the board's text is written in (`"lang": "en"`, `"vi"`, `"ja"`); keep an
+existing board's `lang` when you rewrite it. Translations into other languages are made with
+`/groundboard:translate`, never written here.
 
 ### 4. Link what reads and writes them
 

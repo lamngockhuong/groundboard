@@ -172,6 +172,9 @@ place, never rewrite it:
 
 1. Write `.groundboard/overview-<platform>.board.json`. Use
    `{ "title": "<App> <platform> screens", "question": "Which screens does the <platform> app have and how do they connect?" }`.
+   Set `lang` to the language the board's text is written in (`"lang": "en"`, `"vi"`, `"ja"`); keep
+   an existing board's `lang` when you rewrite it. Translations into other languages are made with
+   `/groundboard:translate`, never written here.
 2. Call `validate_board` with `checkSourcesRoot: "."` and fix every issue it reports. Act on its
    warnings too: merge every edge it reports as a repeat into the earlier one.
 3. Call `check_atlas` (no arguments: `.groundboard/` against the project root) and fix what it

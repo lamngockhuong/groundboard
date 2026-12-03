@@ -13,6 +13,7 @@ which only by the specification.
 | `schemaVersion` | yes | Always `1`. |
 | `title` | yes | Short name of the board, at most 300 characters. |
 | `question` | yes | The question the board answers, as one sentence. |
+| `lang` | no | The language the board's text is written in: a code such as `en`, `vi`, `ja` or `zh-CN`. Set it on every board you write and keep it when you rewrite one; translations need it. |
 | `repo` | no | `{ url, commit }`: an `https:` URL with no credentials, and a 7 to 40 character hex commit. Both are needed for citation links. |
 | `direction` | no | `right` (the default) or `down`: which way the layout runs. Set `down` on a flow whose main path is a long chain, such as a handler that checks one thing after another; rendering warns when a flow without it lays out much wider than tall. A direction given when rendering (`--direction`, MCP `direction`) wins over it. A sequence board ignores it. Not the `direction` of a screen or element, which stacks their children (`row`, `column`). |
 | `tags` | no | Up to 10 short labels (at most 40 characters each, unique) that group the board with others in the viewer's sidebar: the role the screen serves (`service-admin`, `beneficiary`) or the area of the app (`announcements`). Any language. |
@@ -193,6 +194,17 @@ not read code.
 - **A guard says the condition as the code does.** The guard of a fragment's operand repeats
   the condition the cited line tests (`authorized`, `each line of the cart`), not a summary of
   what follows ("success path").
+
+## Translations
+
+A board is written in one language, its `lang`. Readers of other languages get a translation: a
+file beside the board, `.groundboard/<slug>.<lang>.json`, with each translated text and a hash of
+the text it was made from. The viewer draws it in the board's own layout and lets the reader
+switch; a text whose source changed since shows the source again, marked out of date.
+
+Never write a translation file or its hashes by hand, and never put a translation into the
+board: write the board in one language, then run `/groundboard:translate <lang>`, which works
+only through `groundboard translate` (`status`, `pending`, `merge`, `set-lang`).
 
 ## Screens and elements
 
