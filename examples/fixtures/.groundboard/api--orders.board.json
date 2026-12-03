@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "lang": "en",
   "title": "Orders API",
   "question": "Which endpoints does the orders resource serve?",
   "tags": ["API"],

@@ -16,7 +16,9 @@ Read every *.board.json directly in [dir] (default <root>/${OUTPUT_DIR}), check 
 and its cited sources, and report dangling refs, duplicate definitions and stale boards.
 Each board's claims (screens, interactive elements, grounded nodes, navigates edges) are
 counted by grounding: code (a quoted code source), spec (documents, Figma, mockups, links
-only) and none (unresolved).
+only) and none (unresolved). Each translation beside a board (<slug>.<lang>.json) is listed
+with how many of its texts are current; one out of date, orphaned or invalid is a warning, and
+never changes the exit code.
 
 Options:
       --root <path>       Project root the sources are checked against (default: current directory)
@@ -98,6 +100,9 @@ function report(atlas: AtlasIndex): string {
       total.code += g.code;
       total.spec += g.spec;
       total.none += g.none;
+    }
+    for (const [lang, { coverage }] of Object.entries(board.translations ?? {})) {
+      out += `  ${lang}: ${coverage.fresh} of ${coverage.total} text(s) translated, ${coverage.stale} out of date\n`;
     }
     if (board.manual) {
       out += `  edited by hand, not checked: ${board.manual.join(", ")}\n`;

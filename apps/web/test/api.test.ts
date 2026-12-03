@@ -342,6 +342,45 @@ describe("label and role of a place", () => {
   });
 });
 
+describe("translations in the index", () => {
+  it("keeps each board's language, its translations' counts and titles, and the languages", () => {
+    const index = toAtlas({
+      boards: [
+        {
+          slug: "web--cart",
+          title: "Cart",
+          kind: "screen",
+          status: "ok",
+          lang: "en",
+          translations: {
+            ja: { title: "カート", coverage: { total: 2, fresh: 1, stale: 1, missing: 0 } },
+            vi: { title: "  ", coverage: "x" },
+            "bad code": { coverage: {} },
+          },
+        },
+      ],
+      refs: [
+        {
+          ref: "web:cart",
+          definedIn: [
+            { slug: "web--cart", nodeId: "cart", label: "Cart", labels: { ja: "カート", x1: "?" } },
+          ],
+          usedIn: [],
+        },
+      ],
+      languages: ["ja", "vi", "not a code"],
+    });
+    const listed = index?.boards[0];
+    expect(listed?.lang).toBe("en");
+    expect(listed?.translations).toEqual({
+      ja: { title: "カート", coverage: { total: 2, fresh: 1, stale: 1, missing: 0 } },
+      vi: { coverage: { total: 0, fresh: 0, stale: 0, missing: 0 } },
+    });
+    expect(index?.refs[0]?.definedIn[0]?.labels).toEqual({ ja: "カート" });
+    expect(index?.languages).toEqual(["ja", "vi"]);
+  });
+});
+
 describe("export stamp", () => {
   const stamp = {
     checkedAt: "2026-11-20T07:00:00.000Z",
@@ -382,7 +421,7 @@ describe("static mode", () => {
     const fetchImpl = respond(200, { boards: [], refs: [], problems: [] });
     expect(await fetchAtlas(fetchImpl, true)).toEqual({
       status: "ok",
-      atlas: { boards: [], refs: [], problems: [] },
+      atlas: { boards: [], refs: [], problems: [], languages: [] },
     });
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(STATIC_ATLAS_URL);
     expect(sentHeaders(fetchImpl).Authorization).toBeUndefined();

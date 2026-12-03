@@ -69,7 +69,7 @@ const itemKey = (item: PaletteItem) =>
       ? `node:${item.node.nodeId}`
       : item.type === "ref"
         ? `ref:${item.ref.ref}`
-        : `command:${item.command.id}`;
+        : `command:${item.command.id}${item.command.id === "contentLang" ? `:${item.command.lang}` : ""}`;
 
 /**
  * Jump to a board, a node of the board on screen, or a ref, or run a command. A modal dialog whose input is a

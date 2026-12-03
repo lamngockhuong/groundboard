@@ -12,6 +12,7 @@ import {
   type ReferenceCount,
   saveAtlasFile,
 } from "./api.ts";
+import type { BoardTranslation } from "./content-lang.ts";
 import { deleteDraft, draftsMemoryOnly, getDraft, saveDraft } from "./drafts.ts";
 import { t } from "./i18n.ts";
 import { type Scene, toScene } from "./input.ts";
@@ -104,6 +105,8 @@ export interface ShownBoard {
   title: string;
   fileName: string;
   check: BoardCheck;
+  /** The board's translations, drawn as patches of `scene`, by language; absent when none. */
+  translations?: Record<string, BoardTranslation>;
 }
 
 /** A board kept in memory for its tab, with what the check said when it was loaded. */
@@ -209,8 +212,17 @@ function readMark(state: unknown): HistoryMark | null {
 }
 
 /** A cheap fingerprint of a rendered board, to tell whether loading it again changed it. */
-export function sceneSignature(scene: Scene, check: BoardCheck): string {
-  const text = JSON.stringify([scene.elements, check.stale, check.staleSourceIds]);
+export function sceneSignature(
+  scene: Scene,
+  check: BoardCheck,
+  translations?: Record<string, BoardTranslation>,
+): string {
+  const text = JSON.stringify([
+    scene.elements,
+    check.stale,
+    check.staleSourceIds,
+    ...(translations && Object.keys(translations).length > 0 ? [translations] : []),
+  ]);
   let hash = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
     hash ^= text.charCodeAt(i);
@@ -222,7 +234,9 @@ export function sceneSignature(scene: Scene, check: BoardCheck): string {
 /** Renders a board of the library in the browser, answering as the server would for an atlas board. */
 async function libraryBoard(entry: LibraryEntry | undefined): Promise<AtlasBoardResult> {
   if (!entry) return { status: "not-found" };
-  if (entry.input.type === "board") return renderedInBrowser(entry.input.board, entry.overlay);
+  if (entry.input.type === "board") {
+    return renderedInBrowser(entry.input.board, entry.overlay, entry.translations);
+  }
   return sceneBoard(entry);
 }
 
@@ -230,9 +244,10 @@ async function libraryBoard(entry: LibraryEntry | undefined): Promise<AtlasBoard
 async function renderedInBrowser(
   board: Record<string, unknown>,
   overlay: unknown,
+  translations?: Record<string, unknown>,
 ): Promise<AtlasBoardResult> {
   const { renderBoard } = await import("./render-client.ts");
-  const result = await renderBoard(board, overlay);
+  const result = await renderBoard(board, overlay, translations);
   return result.status === "ok"
     ? {
         status: "ok",
@@ -241,6 +256,7 @@ async function renderedInBrowser(
         staleSourceIds: [],
         warnings: result.warnings,
         references: NO_REFERENCES,
+        ...(result.translations ? { translations: result.translations } : {}),
       }
     : result;
 }
@@ -523,9 +539,9 @@ export function useAtlas(host: AtlasHost) {
       entries = await (await import("./samples.ts")).loadSamples();
       sample = true;
     }
-    const { buildLibraryIndex } = await import("./library-index.ts");
+    const { buildLibraryIndex, withLibraryTranslations } = await import("./library-index.ts");
     libraryRef.current = { entries: new Map(entries.map((e) => [e.slug, e])), sample };
-    putAtlas(buildLibraryIndex(entries));
+    putAtlas(await withLibraryTranslations(buildLibraryIndex(entries), entries));
     setLibrary({ sample, memoryOnly: memoryOnly.current });
   }, [putAtlas]);
 
@@ -608,7 +624,10 @@ export function useAtlas(host: AtlasHost) {
             fileName: slug,
             check,
             warnings: result.warnings,
-            signature: sceneSignature(result.scene, check),
+            ...(result.translations && Object.keys(result.translations).length > 0
+              ? { translations: result.translations }
+              : {}),
+            signature: sceneSignature(result.scene, check, result.translations),
           };
           if (request.background) {
             const kept = cache.current.get(tab.id);

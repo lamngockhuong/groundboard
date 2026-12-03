@@ -4,8 +4,9 @@ import { ja } from "./locales/ja.ts";
 import { vi } from "./locales/vi.ts";
 
 /**
- * The viewer's interface language. Only the viewer's own words are translated: board titles,
- * node text, quotes and the messages the server writes stay as they were written.
+ * The viewer's interface language: the viewer's own words. Board titles and node text follow
+ * the content language instead (content-lang.ts), shown from a board's translation files;
+ * quotes and the messages the server writes stay as they were written.
  */
 export type Locale = "en" | "ja" | "vi";
 

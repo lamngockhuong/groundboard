@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { layoutBoard } from "@groundboard/layout";
+import { BOARD_WORDS, layoutBoard } from "@groundboard/layout";
+import { parseBoard } from "@groundboard/schema";
 import { describe, expect, test } from "vitest";
 import {
   exampleNames,
@@ -154,6 +155,18 @@ describe("links and status", () => {
     expect(sourceLink({ url: "https://github.com/o/r.git", commit: "abc1234" }, source)).toBe(
       "https://github.com/o/r/blob/abc1234/src/a%20b%23c.ts#L4-L6",
     );
+    // Trailing slashes go, then a `.git` suffix; a long run of them is cut in one pass.
+    for (const url of ["https://github.com/o/r/", "https://github.com/o/r.git///"]) {
+      expect(sourceLink({ url, commit: "abc1234" }, source), url).toBe(
+        "https://github.com/o/r/blob/abc1234/src/a%20b%23c.ts#L4-L6",
+      );
+    }
+    expect(sourceLink({ url: "https://github.com/o/r/.git/", commit: "c" }, source)).toBe(
+      "https://github.com/o/r//blob/c/src/a%20b%23c.ts#L4-L6",
+    );
+    expect(sourceLink({ url: `https://h${"/".repeat(100_000)}`, commit: "c" }, source)).toBe(
+      "https://h/blob/c/src/a%20b%23c.ts#L4-L6",
+    );
     expect(sourceLink({ url: "https://github.com/o/r" }, source)).toBeNull();
     expect(sourceLink(undefined, source)).toBeNull();
     const figma = { id: "f", kind: "figma" as const, fileKey: "AbCdEf0123456789", nodeId: "12:34" };
@@ -293,9 +306,11 @@ describe("module boundary", () => {
       const imports = [...source.matchAll(/from\s+["']([^"']+)["']/g)].map((m) => m[1]);
       for (const spec of imports) {
         expect(spec, `${file} imports ${spec}`).not.toMatch(/elkjs/);
-        // Only types, text measurement and wrapping may come from the layout package.
+        // Only types, text measurement, wrapping and the board's words may come from the layout
+        // package.
         if (spec?.startsWith("@groundboard/layout")) {
           expect([
+            "@groundboard/layout/board-words",
             "@groundboard/layout/types",
             "@groundboard/layout/text",
             "@groundboard/layout/measure",
@@ -436,5 +451,76 @@ describe("endpoint rows", () => {
     expect(els.get("node/create-order/guard")?.customData?.groundboard).toMatchObject({
       guards: [{ name: "admins only", grounding: "spec" }],
     });
+  });
+});
+
+describe("the words a board is drawn with", () => {
+  const fixtures = [
+    "checkout-payment",
+    "order-lifecycle",
+    "overview-web",
+    "web--account",
+    "web--checkout",
+    "api--orders",
+    "overview-db",
+    "overview-batch",
+    "place-order-handler",
+  ];
+  const loadFixture = (slug: string) => {
+    const raw = JSON.parse(
+      readFileSync(
+        path.join(
+          import.meta.dirname,
+          "../../../examples/fixtures/.groundboard",
+          `${slug}.board.json`,
+        ),
+        "utf8",
+      ),
+    );
+    const parsed = parseBoard(raw);
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.error));
+    return parsed.value;
+  };
+  /** Elements whose text the renderer writes itself, never taken from the board. */
+  const OWN_TEXT =
+    /^(?:[^/]*legend-label\/|title-status$|title-figma$|title-grounding$)|\/(?:spec|manual)$/;
+
+  test.each(fixtures)(
+    "%s: Japanese words replace every English one the renderer writes",
+    async (slug) => {
+      const board = loadFixture(slug);
+      const laidOut = await layoutBoard(board);
+      const en = renderExcalidraw(laidOut, board);
+      const ja = renderExcalidraw(laidOut, board, { words: BOARD_WORDS.ja });
+      expect(renderExcalidraw(laidOut, board, { words: BOARD_WORDS.en })).toEqual(en);
+      const enById = byId(en.elements);
+      let own = 0;
+      for (const el of ja.elements) {
+        const before = enById.get(el.id);
+        expect(before, el.id).toBeDefined();
+        if (el.type === "text" && OWN_TEXT.test(el.id)) {
+          own++;
+          const words = el.text.match(/[A-Za-z]{3,}/g) ?? [];
+          expect(
+            words.filter((w) => !["Figma", "ref", "API"].includes(w)),
+            `${el.id}: ${el.text}`,
+          ).toEqual([]);
+        }
+        if (el.type === "frame" && before?.type === "frame" && before.name?.includes(" · ")) {
+          expect(el.name, el.id).not.toBe(before.name);
+        }
+      }
+      expect(own).toBeGreaterThan(0);
+    },
+  );
+
+  test("the status line reads in Japanese", () => {
+    expect(statusLine(null, BOARD_WORDS.ja)).toBe("ソース未検証");
+    expect(statusLine({ root: "working tree" }, BOARD_WORDS.ja)).toBe(
+      "作業ツリーでソースを検証済み",
+    );
+    expect(statusLine({ root: "working tree", commit: "abc1234" })).toBe(
+      "Sources checked against commit abc1234",
+    );
   });
 });

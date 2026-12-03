@@ -47,7 +47,11 @@ export function filterBoards(
   return boards.filter(
     (b) =>
       (tag === null || b.tags.includes(tag)) &&
-      (needle === "" || `${b.title} ${b.slug} ${b.tags.join(" ")}`.toLowerCase().includes(needle)),
+      (needle === "" ||
+        // A board shown in another language is found by its title as written too.
+        `${b.title} ${b.sourceTitle ?? ""} ${b.slug} ${b.tags.join(" ")}`
+          .toLowerCase()
+          .includes(needle)),
   );
 }
 

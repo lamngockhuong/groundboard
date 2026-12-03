@@ -1,6 +1,7 @@
 import { type Ref, useId, useMemo, useRef, useState } from "react";
 import type { AtlasBoard, AtlasIndex } from "../api.ts";
 import { atlasGrounding, groupSingular, needsAttention, statusLabel } from "../atlas-nav.ts";
+import { atlasCoverage, type ContentLang, languageName } from "../content-lang.ts";
 import { type MissingFlowGroup, missingFlowPlaces } from "../flow-hints.ts";
 import { getLocale, t, tn } from "../i18n.ts";
 import { formatRoute } from "../route.ts";
@@ -89,6 +90,51 @@ function Grounding({ atlas }: { atlas: AtlasIndex }) {
           {t("grounding.none")} <strong>{none}</strong>
         </span>
       </p>
+    </section>
+  );
+}
+
+/**
+ * How much of the atlas the language shown covers: the texts translated, the boards whose
+ * translation is out of date (each a link), and the boards with none.
+ */
+function Coverage({ atlas, lang }: { atlas: AtlasIndex; lang: string }) {
+  const headingId = useId();
+  const coverage = useMemo(() => atlasCoverage(atlas, lang), [atlas, lang]);
+  const name = languageName(lang);
+  const summary = t("home.coverage", { lang: name, fresh: coverage.fresh, total: coverage.total });
+  const stale = atlas.boards.filter((b) => coverage.staleBoards.includes(b.slug));
+  return (
+    <section className="card coverage-card" aria-labelledby={headingId}>
+      <div className="card-head">
+        <h3 id={headingId} lang={lang}>
+          {name}
+        </h3>
+      </div>
+      {coverage.total > 0 ? (
+        <progress
+          className="coverage-bar"
+          value={coverage.fresh}
+          max={coverage.total}
+          aria-label={summary}
+        />
+      ) : null}
+      <p>{summary}</p>
+      {coverage.untranslated > 0 ? (
+        <p className="muted">{tn("home.coverageUntranslated", coverage.untranslated)}</p>
+      ) : null}
+      {stale.length > 0 ? (
+        <>
+          <p className="muted">{tn("home.coverageStale", stale.length)}</p>
+          <ul>
+            {stale.map((board) => (
+              <li key={board.slug}>
+                <a href={formatRoute({ view: "board", slug: board.slug })}>{board.title}</a>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
     </section>
   );
 }
@@ -253,7 +299,16 @@ const LIBRARY_BODY = {
 } as const;
 
 /** The atlas home: how many boards are in which state, how the claims are grounded, what to fix. */
-export function AtlasHome({ atlas, library }: { atlas: AtlasIndex; library?: LibraryHome }) {
+export function AtlasHome({
+  atlas,
+  library,
+  contentLang = "source",
+}: {
+  atlas: AtlasIndex;
+  library?: LibraryHome;
+  /** The language the boards are shown in; its coverage is shown when it is a translation. */
+  contentLang?: ContentLang;
+}) {
   const titleId = useId();
   const count = (status: AtlasBoard["status"]) =>
     atlas.boards.filter((b) => b.status === status).length;
@@ -335,6 +390,9 @@ export function AtlasHome({ atlas, library }: { atlas: AtlasIndex; library?: Lib
             ) : null}
           </div>
           <Grounding atlas={atlas} />
+          {contentLang !== "source" && atlas.languages?.includes(contentLang) ? (
+            <Coverage atlas={atlas} lang={contentLang} />
+          ) : null}
           <Attention atlas={atlas} library={library !== undefined} />
           {missingCount > 0 ? (
             <MissingFlows

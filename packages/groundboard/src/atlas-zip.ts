@@ -5,6 +5,11 @@ import { renderAtlasBoard } from "./atlas-board.ts";
 import { BOARD_FILE_SUFFIX, listBoardFiles, readConfined } from "./fs-confined.ts";
 import type { RenderFn } from "./mcp/tools.ts";
 import { OVERLAY_FILE_SUFFIX, readOverlayFile } from "./overlay-file.ts";
+import {
+  listTranslationFiles,
+  readTranslationFiles,
+  translationFileName,
+} from "./translation-file.ts";
 
 export interface AtlasZipOptions {
   /** Add each board rendered, as `.groundboard/<slug>.excalidraw`, without Figma images. */
@@ -14,8 +19,9 @@ export interface AtlasZipOptions {
 
 /**
  * Packs the atlas into the zip the viewer reads back: `.groundboard/<slug>.board.json` and its
- * layout overlay `<slug>.overlay.json` as written, the rendered scenes when asked for, and `errors.txt` naming the boards that could
- * not be read or rendered. The first `MAX_ATLAS_BOARDS` boards by name are packed, read with
+ * layout overlay `<slug>.overlay.json` and translations `<slug>.<lang>.json` as written, the
+ * rendered scenes when asked for, and `errors.txt` naming the boards and files that could not be
+ * read or rendered. The first `MAX_ATLAS_BOARDS` boards by name are packed, read with
  * the same byte budget as the atlas index.
  */
 export async function buildAtlasZip(
@@ -31,6 +37,7 @@ export async function buildAtlasZip(
     .map((name) => name.slice(0, -BOARD_FILE_SUFFIX.length))
     .filter((slug) => BOARD_SLUG.test(slug))
     .slice(0, MAX_ATLAS_BOARDS);
+  const translations = await listTranslationFiles(realDir);
   for (const slug of slugs) {
     const name = `${slug}${BOARD_FILE_SUFFIX}`;
     const read = await readConfined(realDir, name, budget, MAX_BOARD_FILE_BYTES, {
@@ -47,9 +54,17 @@ export async function buildAtlasZip(
     } else if (overlay.status === "invalid") {
       errors.push(overlay.warning);
     }
+    const translated = await readTranslationFiles(realDir, slug, translations.get(slug) ?? []);
+    for (const file of translated.files) {
+      files[`.groundboard/${translationFileName(slug, file.lang)}`] = strToU8(file.text);
+    }
+    errors.push(...translated.warnings);
     if (!options.scenes) continue;
+    // The translation files are packed as written above; the scene is the source's alone.
     const rendered = await renderAtlasBoard(realDir, root, slug, {
       references: false,
+      translations: false,
+      translationLangs: translations.get(slug) ?? [],
       ...(options.render ? { render: options.render } : {}),
     });
     if (rendered.status === 200) {

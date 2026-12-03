@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "lang": "en",
   "title": "Place order (web)",
   "question": "What happens when a customer presses Pay on the checkout screen?",
   "tags": ["Flows", "Checkout"],

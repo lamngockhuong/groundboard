@@ -18,6 +18,7 @@ import { type AtlasBoardOptions, renderAtlasBoard } from "../atlas-board.ts";
 import { isInside } from "../fs-confined.ts";
 import { OUTPUT_DIR } from "../mcp/file-access.ts";
 import { publicAtlas } from "../server/app.ts";
+import { listTranslationFiles } from "../translation-file.ts";
 import { VERSION } from "../version.ts";
 import { resolveAtlasPaths } from "./atlas.ts";
 import { CliError, type CliIO, EXIT } from "./io.ts";
@@ -26,7 +27,8 @@ export const exportHelp = `Usage: groundboard export --out <dir> [options]
 
 Write the screen atlas as a static site: the built viewer, the atlas index and every board
 rendered to JSON, the way \`serve --atlas\` serves them. Each board's JSON also carries its
-board file and its layout overlay as written, so a reader can download the boards as a zip. Any static host can serve the result,
+board file, its layout overlay and its translations as written, so a reader can download the
+boards as a zip. Any static host can serve the result,
 and \`/groundboard:publish\` posts it as a Claude Artifact. The pages are a snapshot: they say
 when the sources were checked and at which commit.
 
@@ -396,9 +398,16 @@ export async function exportAtlas(
 
   const boards = new Map<string, string>();
   const withoutReferences: string[] = [];
+  const withoutTranslations = new Set<string>();
+  // Listed once: each board then reads only its own translation files.
+  const translationLangs = await listTranslationFiles(options.dir);
   for (const { slug } of atlas.boards) {
-    const render = (references: AtlasBoardOptions["references"]) =>
-      renderAtlasBoard(options.dir, options.root, slug, { references });
+    const render = (references: AtlasBoardOptions["references"], translations = true) =>
+      renderAtlasBoard(options.dir, options.root, slug, {
+        references,
+        translations,
+        translationLangs: translationLangs.get(slug) ?? [],
+      });
     let response = await render(withReferences ? (options.referenceLimits ?? true) : false);
     if (response.status === 404) {
       warn(`warning: ${slug}.board.json disappeared while exporting; skipped\n`);
@@ -413,6 +422,7 @@ export async function exportAtlas(
               ...r.body,
               source: r.source,
               ...(r.overlay !== undefined ? { overlay: r.overlay } : {}),
+              ...(r.translationFiles !== undefined ? { translationFiles: r.translationFiles } : {}),
             },
       );
     let text = withSource(response);
@@ -424,6 +434,17 @@ export async function exportAtlas(
         `warning: ${slug} is larger than ${megabytes(maxFileBytes)} with its Figma images; exported without them\n`,
       );
     }
+    if (Buffer.byteLength(text) > maxFileBytes && response.status === 200) {
+      const translated = response.body.translations;
+      if (translated !== undefined) {
+        response = await render(false, false);
+        text = withSource(response);
+        withoutTranslations.add(slug);
+        warn(
+          `warning: ${slug} is larger than ${megabytes(maxFileBytes)} with its translations drawn; exported without them, so it shows in its own language\n`,
+        );
+      }
+    }
     if (Buffer.byteLength(text) > maxFileBytes) {
       throw new CliError(
         EXIT.io,
@@ -433,11 +454,30 @@ export async function exportAtlas(
     boards.set(slug, text);
   }
 
-  // A board that vanished while exporting is left out of the index too, so no link is dead.
+  // A board that vanished while exporting is left out of the index too, so no link is dead. A
+  // board exported without its translations drawn is listed without them: its title, its ref
+  // labels and the coverage of each language then say what the board shows.
   const index = publicAtlas(atlas);
   const atlasText = JSON.stringify({
     ...index,
-    boards: index.boards.filter((b) => boards.has(b.slug)),
+    boards: index.boards
+      .filter((b) => boards.has(b.slug))
+      .map((b) => {
+        if (!withoutTranslations.has(b.slug)) return b;
+        const { translations: _, ...rest } = b;
+        return rest;
+      }),
+    refs:
+      withoutTranslations.size === 0
+        ? index.refs
+        : index.refs.map((ref) => ({
+            ...ref,
+            definedIn: ref.definedIn.map((place) => {
+              if (!withoutTranslations.has(place.slug)) return place;
+              const { labels: _, ...rest } = place;
+              return rest;
+            }),
+          })),
     atlasId: atlasIdOf(await realpath(options.root)),
     exported: stamp,
   });

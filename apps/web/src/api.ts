@@ -11,6 +11,13 @@ import { t } from "./i18n.ts";
 const isHandlerShape = (value: unknown): value is HandlerShape =>
   (HANDLER_SHAPES as readonly unknown[]).includes(value);
 
+import {
+  type BoardTranslation,
+  isLangCode,
+  type TranslationCoverage,
+  toBoardTranslations,
+  toCoverage,
+} from "./content-lang.ts";
 import { type Scene, toScene } from "./input.ts";
 import { isStaticMode } from "./mode.ts";
 import { SLUG_PATTERN } from "./route.ts";
@@ -127,6 +134,12 @@ export interface AtlasBoard {
   staleSourceIds: string[];
   warnings: string[];
   issues: Issue[];
+  /** The language the board is written in, when it says. */
+  lang?: string;
+  /** The board's translations: the title in each language whose translation is current, and how much is. */
+  translations?: Record<string, { title?: string; coverage: TranslationCoverage }>;
+  /** Set on a copy shown in another language (`atlasIn`): the title as written. */
+  sourceTitle?: string;
 }
 
 export interface AtlasPlace {
@@ -140,6 +153,8 @@ export interface AtlasPlace {
   label?: string;
   /** On the definition of an element: what it is drawn as (button, link, ...). */
   role?: ElementRole;
+  /** `label` in each language a current translation gives it in. */
+  labels?: Record<string, string>;
 }
 
 export interface AtlasRef {
@@ -179,6 +194,8 @@ export interface AtlasIndex {
   tagsEditable?: boolean;
   /** Tells atlases apart on one origin, so their drafts never mix. */
   atlasId?: string;
+  /** Languages at least one board has a translation into, sorted; absent or empty when none. */
+  languages?: string[];
 }
 
 /** What every atlas call can end in besides its own success. */
@@ -202,6 +219,8 @@ export type AtlasBoardResult =
       staleSourceIds: string[];
       warnings: string[];
       references: ReferenceCount;
+      /** The board's translations, drawn as patches of `scene`, by language. */
+      translations?: Record<string, BoardTranslation>;
     }
   | { status: "invalid"; issues: Issue[]; warnings: string[] }
   | { status: "not-found" }
@@ -236,7 +255,35 @@ function toPlaces(value: unknown): AtlasPlace[] {
       ...(typeof p.edgeId === "string" ? { edgeId: p.edgeId } : {}),
       ...(typeof p.label === "string" && p.label.trim() !== "" ? { label: p.label } : {}),
       ...(isRole(p.role) ? { role: p.role } : {}),
+      ...(isRecord(p.labels) ? withLabels(p.labels) : {}),
     }));
+}
+
+/** Labels by language, each a non-blank string under a language code; absent when none is. */
+function withLabels(value: Record<string, unknown>): { labels?: Record<string, string> } {
+  const labels = Object.fromEntries(
+    Object.entries(value).filter(
+      (e): e is [string, string] =>
+        isLangCode(e[0]) && typeof e[1] === "string" && e[1].trim() !== "",
+    ),
+  );
+  return Object.keys(labels).length > 0 ? { labels } : {};
+}
+
+/** A board's translations in the index: a title only where it is a string, coverage always. */
+function toIndexTranslations(value: unknown): Pick<AtlasBoard, "translations"> {
+  if (!isRecord(value)) return {};
+  const out: NonNullable<AtlasBoard["translations"]> = {};
+  for (const [lang, entry] of Object.entries(value)) {
+    if (!isLangCode(lang) || !isRecord(entry)) continue;
+    out[lang] = {
+      ...(typeof entry.title === "string" && entry.title.trim() !== ""
+        ? { title: entry.title }
+        : {}),
+      coverage: toCoverage(entry.coverage),
+    };
+  }
+  return Object.keys(out).length > 0 ? { translations: out } : {};
 }
 
 /** Reads the export stamp; null when any part of it is missing or of the wrong type. */
@@ -276,6 +323,8 @@ export function toAtlas(value: unknown): AtlasIndex | null {
       specOnlyTruncated: b.specOnlyTruncated === true,
       staleSourceIds: strings(b.staleSourceIds),
       warnings: strings(b.warnings),
+      ...(isLangCode(b.lang) ? { lang: b.lang } : {}),
+      ...toIndexTranslations(b.translations),
       issues: isKind(b.kind)
         ? toIssues(b.issues)
         : [{ path: "", message: t("api.unknownBoardKind", { kind: String(b.kind) }) }],
@@ -299,6 +348,7 @@ export function toAtlas(value: unknown): AtlasIndex | null {
     boards,
     refs,
     problems: toIssues(value.problems),
+    languages: [...new Set(strings(value.languages).filter(isLangCode))].sort(),
     ...(atlasId ? { atlasId } : {}),
     ...(exported ? { exported } : {}),
     // An exported page has no server to write to, whatever its data says.
@@ -438,6 +488,11 @@ function toRenderedBoard(body: unknown): AtlasBoardResult {
       frames: count(isRecord(body.references) ? body.references.frames : 0),
       cached: count(isRecord(body.references) ? body.references.cached : 0),
     },
+    // A patch's elements are checked as a scene's are: links that are not safe go.
+    translations: toBoardTranslations(
+      body.translations,
+      (elements) => toScene({ elements })?.elements ?? [],
+    ),
   };
 }
 
@@ -530,6 +585,8 @@ export type StaticBoardFile =
       source: string | null;
       /** The layout overlay as written beside the board, when it had one. */
       overlay: string | null;
+      /** The board's translation files as written, by language. */
+      translationFiles: Record<string, string>;
       scene: Scene | null;
       invalid: boolean;
     }
@@ -555,6 +612,13 @@ export async function fetchStaticBoardFile(
     status: "ok",
     source: typeof body.source === "string" ? body.source : null,
     overlay: typeof body.overlay === "string" ? body.overlay : null,
+    translationFiles: isRecord(body.translationFiles)
+      ? Object.fromEntries(
+          Object.entries(body.translationFiles).filter(
+            (e): e is [string, string] => isLangCode(e[0]) && typeof e[1] === "string",
+          ),
+        )
+      : {},
     scene: invalid ? null : toScene(body.scene),
     invalid,
   };

@@ -1,0 +1,431 @@
+import type { Board, BoardEdge, BoardNode } from "@groundboard/schema";
+import type { BoardWords } from "./board-words.ts";
+import {
+  cardRowTextWidth,
+  endpointGuardText,
+  endpointRowText,
+  INFO_PREFIX,
+  retryRowText,
+  rowTagText,
+  TAG_TEXT_PAD_X,
+  triggerRowText,
+} from "./card.ts";
+import { measureText, type TextSize, wrapText } from "./measure.ts";
+import { MIN_CAPTION_WIDTH } from "./references.ts";
+import {
+  MESSAGE_LABEL_PAD,
+  messageText,
+  PARTICIPANT_CAPTION_GAP,
+  participantTextWidth,
+} from "./sequence.ts";
+import { edgeLabelText, FONT_SIZE, MAX_TEXT_WIDTH, SMALL_FONT_SIZE, shapeRoom } from "./text.ts";
+import type {
+  LaidOutBoard,
+  LaidOutEdge,
+  LaidOutNode,
+  LaidOutRefMarker,
+  LaidOutSequenceFragment,
+  LaidOutText,
+} from "./types.ts";
+import { elementText, WIRE_CONTAINER_PADDING, wireTextRoom } from "./wireframe.ts";
+
+/**
+ * A block of text that needs more room than the box laid out for its source text: the
+ * translation is drawn as it is, spilling over, and counted here.
+ */
+export interface TextOverflow {
+  /** The node, edge, group, fragment, operand or screen the text belongs to. */
+  id: string;
+  /** Which text of it: `label`, `guard`, `tag`, `caption`, `line`, or a participant's `category`. */
+  part: string;
+  /**
+   * The key a translation names the text by (`nodes.<id>.label`, `operands.<id>.guard`), when
+   * the text is the board's own. A row tag, a guard row, a reference caption or a participant's
+   * category is a fixed word of the board's dictionary and has none.
+   */
+  key?: string;
+  needed: TextSize;
+  room: TextSize;
+}
+
+export interface RelabelInput {
+  /** The board as laid out, its overlay applied. */
+  laidOut: LaidOutBoard;
+  /** The board it was laid out from. */
+  source: Board;
+  /** The same board with its text translated: same ids, same structure. */
+  translated: Board;
+  /** The words of the translation's language. */
+  words: BoardWords;
+  /** Captions of reference images by screen id, in the translation's language. */
+  referenceCaptions?: ReadonlyMap<string, string>;
+}
+
+const round = (n: number) => Math.round(n * 100) / 100;
+/** A text this much bigger than its room is not counted as spilling: rounding. */
+const SLACK = 0.5;
+
+/**
+ * Puts the text of a translation into a board laid out for its source text. Every box, group,
+ * frame and arrow keeps its position and size; only text changes, wrapped to the room its box
+ * leaves, and positioned as layout positions it (centred or from the left). A text whose source
+ * and words are unchanged keeps its laid-out block exactly, so a translation equal to its source
+ * in English gives back the same layout. Text that needs more room than it has is drawn
+ * spilling over and listed in `overflow`; nothing is shrunk or cut.
+ */
+export function relabelLayout(input: RelabelInput): {
+  laidOut: LaidOutBoard;
+  overflow: TextOverflow[];
+} {
+  const { laidOut, source, translated, words } = input;
+  const overflow: TextOverflow[] = [];
+  const spill = (id: string, part: string, needed: TextSize, room: TextSize, key?: string) => {
+    if (needed.width > room.width + SLACK || needed.height > room.height + SLACK) {
+      overflow.push({
+        id,
+        part,
+        ...(key !== undefined ? { key } : {}),
+        needed: { width: round(needed.width), height: round(needed.height) },
+        room: { width: round(Math.max(0, room.width)), height: round(Math.max(0, room.height)) },
+      });
+    }
+  };
+
+  const before = {
+    nodes: new Map(source.nodes.map((n) => [n.id, n])),
+    edges: new Map(source.edges.map((e) => [e.id, e])),
+  };
+  const after = {
+    nodes: new Map(translated.nodes.map((n) => [n.id, n])),
+    edges: new Map(translated.edges.map((e) => [e.id, e])),
+  };
+
+  const nodes = laidOut.nodes.map((node) => relabelNode(node));
+  const edges = laidOut.edges.map((edge) => relabelEdge(edge));
+
+  const groupsBefore = new Map(source.groups.map((g) => [g.id, g.label]));
+  const groupsAfter = new Map(translated.groups.map((g) => [g.id, g.label]));
+  const groups = laidOut.groups.map((group) => {
+    const label = groupsAfter.get(group.id);
+    if (label === undefined || label === groupsBefore.get(group.id)) return group;
+    // Render wraps a group's label to the group's width; it may only grow downwards.
+    const wrapAt = Math.max(40, group.width - 24);
+    const old = measureText(wrapText(group.label, wrapAt, SMALL_FONT_SIZE), SMALL_FONT_SIZE);
+    const now = measureText(wrapText(label, wrapAt, SMALL_FONT_SIZE), SMALL_FONT_SIZE);
+    spill(
+      group.id,
+      "label",
+      now,
+      { width: wrapAt, height: old.height },
+      `groups.${group.id}.label`,
+    );
+    return { ...group, label };
+  });
+
+  const out: LaidOutBoard = { ...laidOut, nodes, edges, groups };
+  if (laidOut.sequence !== undefined) {
+    out.sequence = {
+      ...laidOut.sequence,
+      fragments: laidOut.sequence.fragments.map((f) => relabelFragment(f)),
+    };
+  }
+  if (laidOut.references !== undefined && input.referenceCaptions !== undefined) {
+    const captions = input.referenceCaptions;
+    out.references = laidOut.references.map((reference) => {
+      const raw = captions.get(reference.screenId);
+      if (raw === undefined) return reference;
+      const wrapAt = Math.max(reference.image.width, MIN_CAPTION_WIDTH);
+      const caption = retext(reference.caption, wrapText(raw, wrapAt, SMALL_FONT_SIZE), "left");
+      if (caption === reference.caption) return reference;
+      spill(reference.screenId, "caption", caption, {
+        width: wrapAt,
+        height: reference.caption.height,
+      });
+      return { ...reference, caption };
+    });
+  }
+  return { laidOut: out, overflow };
+
+  function relabelNode(node: LaidOutNode): LaidOutNode {
+    if (node.kind === "column") return node;
+    if (node.kind === "row") return relabelInfoRow(node);
+    if (node.kind === "participant") return relabelParticipant(node);
+    if (node.shape === "frame" || node.shape === "chip") return node;
+    const was = before.nodes.get(node.id);
+    const now = after.nodes.get(node.id);
+    if (was === undefined || now === undefined) return node;
+    if (node.shape === "wire") {
+      return node.kind === "element" ? relabelElement(node, was, now) : relabelRow(node, was, now);
+    }
+    if (was.label === now.label) return node;
+    const room = shapeRoom(node.shape, node);
+    const text = wrapText(now.label, Math.max(1, Math.min(MAX_TEXT_WIDTH, room.width)), FONT_SIZE);
+    const size = measureText(text, FONT_SIZE);
+    spill(node.id, "label", size, room, `nodes.${node.id}.label`);
+    return { ...node, text, textWidth: size.width, textHeight: size.height };
+  }
+
+  /** An element of a screen's wireframe: a caption at the top, or a label in its box. */
+  function relabelElement(node: LaidOutNode, was: BoardNode, now: BoardNode): LaidOutNode {
+    if (was.label === now.label) return node;
+    if (node.fontSize === SMALL_FONT_SIZE) {
+      // An element with children: its caption sits at its top, over its children.
+      const inner = Math.max(0, node.width - 2 * WIRE_CONTAINER_PADDING);
+      const text = elementText(now, inner, SMALL_FONT_SIZE);
+      const size = measureText(text, SMALL_FONT_SIZE);
+      spill(
+        node.id,
+        "label",
+        size,
+        { width: inner, height: node.textHeight },
+        `nodes.${node.id}.label`,
+      );
+      return { ...node, text, textWidth: size.width, textHeight: size.height };
+    }
+    const room = wireTextRoom(node.role ?? "container", node.width);
+    const text = elementText(now, room.limit);
+    const size = measureText(text, FONT_SIZE);
+    spill(
+      node.id,
+      "label",
+      size,
+      { width: room.limit, height: node.height - 2 * room.padY },
+      `nodes.${node.id}.label`,
+    );
+    const out: LaidOutNode = { ...node, text, textWidth: size.width, textHeight: size.height };
+    if (room.centred) out.textX = round(node.x + (node.width - size.width) / 2);
+    out.textY = round(node.y + (node.height - size.height) / 2);
+    return out;
+  }
+
+  /** An endpoint's row in its resource's card: route and label, guard line, tags. */
+  function relabelRow(node: LaidOutNode, was: BoardNode, now: BoardNode): LaidOutNode {
+    const wrapAt = cardRowTextWidth(node.width);
+    let out = node;
+    const text = endpointRowText(now);
+    if (text !== endpointRowText(was)) {
+      const wrapped = wrapText(text, wrapAt, FONT_SIZE);
+      const size = measureText(wrapped, FONT_SIZE);
+      spill(
+        node.id,
+        "label",
+        size,
+        { width: wrapAt, height: node.textHeight },
+        `nodes.${node.id}.label`,
+      );
+      out = { ...out, text: wrapped, textWidth: size.width, textHeight: size.height };
+    }
+    const parts = node.rowParts;
+    if (parts === undefined) return out;
+    let guard = parts.guard;
+    const guardText = endpointGuardText(now, words);
+    if (guard !== undefined && guardText !== undefined) {
+      const next = retext(guard, wrapText(guardText.text, wrapAt, SMALL_FONT_SIZE), "left");
+      if (next !== guard) spill(node.id, "guard", next, { width: wrapAt, height: guard.height });
+      guard = { ...next, empty: guard.empty };
+    }
+    const tags = parts.tags.map((tag) => {
+      const text = rowTagText(tag.kind, tag.ref, words);
+      if (text === tag.text) return tag;
+      const size = measureText(text, SMALL_FONT_SIZE);
+      spill(tag.edgeId, "tag", size, {
+        width: tag.width - 2 * TAG_TEXT_PAD_X,
+        height: tag.textHeight,
+      });
+      return { ...tag, text, textWidth: size.width, textHeight: size.height };
+    });
+    return { ...out, rowParts: { ...(guard ? { guard } : {}), tags } };
+  }
+
+  /** A job's trigger or retry row: words only. */
+  function relabelInfoRow(node: LaidOutNode): LaidOutNode {
+    if (!node.id.startsWith(INFO_PREFIX)) return node;
+    const [jobId, part] = node.id.slice(INFO_PREFIX.length).split("/") as [string, string];
+    const job = before.nodes.get(jobId);
+    if (job === undefined) return node;
+    const raw =
+      part === "trigger"
+        ? job.trigger && triggerRowText(job.trigger, words)
+        : retryRowText(job, words);
+    if (!raw) return node;
+    const wrapAt = cardRowTextWidth(node.width);
+    const text = wrapText(raw, wrapAt, FONT_SIZE);
+    if (text === node.text) return node;
+    const size = measureText(text, FONT_SIZE);
+    spill(
+      node.id,
+      "label",
+      size,
+      { width: wrapAt, height: node.textHeight },
+      `nodes.${node.id}.label`,
+    );
+    return { ...node, text, textWidth: size.width, textHeight: size.height };
+  }
+
+  /** A participant's box: its label, and its category under it, both centred. */
+  function relabelParticipant(node: LaidOutNode): LaidOutNode {
+    const was = before.nodes.get(node.id);
+    const now = after.nodes.get(node.id);
+    if (was === undefined || now === undefined) return node;
+    const room = participantTextWidth(node.width, node.category);
+    let out = node;
+    if (was.label !== now.label) {
+      const text = wrapText(now.label, Math.max(1, Math.min(MAX_TEXT_WIDTH, room)), FONT_SIZE);
+      const size = measureText(text, FONT_SIZE);
+      const centre = (node.textX ?? node.x) + node.textWidth / 2;
+      out = {
+        ...out,
+        text,
+        textWidth: size.width,
+        textHeight: size.height,
+        textX: round(centre - size.width / 2),
+      };
+    }
+    if (node.caption !== undefined && node.category !== undefined) {
+      const caption = words.participantCaption[node.category];
+      // From where the layout put it, moved by what the label's height changed: placing it again
+      // from the rounded label would round twice and could move it by a hundredth.
+      const y = round(node.caption.y + (out.textHeight - node.textHeight));
+      if (caption !== node.caption.text || y !== node.caption.y) {
+        const size = measureText(caption, SMALL_FONT_SIZE);
+        const centre = node.caption.x + node.caption.width / 2;
+        out = {
+          ...out,
+          caption: {
+            ...node.caption,
+            text: caption,
+            x: round(centre - size.width / 2),
+            y,
+            width: size.width,
+            height: size.height,
+          },
+        };
+      }
+    }
+    if (out !== node) {
+      const top = (node.textY ?? node.y) - node.y;
+      const height =
+        out.textHeight + (out.caption ? PARTICIPANT_CAPTION_GAP + out.caption.height : 0);
+      const roomHeight = node.height - 2 * top;
+      spill(
+        node.id,
+        "label",
+        { width: out.textWidth, height },
+        { width: room, height: roomHeight },
+        `nodes.${node.id}.label`,
+      );
+      // The caption is a fixed word of the board's dictionary, not text of the translation: it
+      // is small and may use the box's padding, so only one wider than the box itself spills.
+      if (out.caption !== undefined) {
+        spill(node.id, "category", out.caption, { width: node.width, height: out.caption.height });
+      }
+    }
+    return out;
+  }
+
+  function relabelEdge(edge: LaidOutEdge): LaidOutEdge {
+    const was = before.edges.get(edge.id);
+    const now = after.edges.get(edge.id);
+    if (was === undefined || now === undefined) return edge;
+    if (edge.marker !== undefined)
+      return { ...edge, marker: relabelMarker(edge, edge.marker, now) };
+    if (edge.label === undefined) return edge;
+    if (edge.kind === "message") return relabelMessage(edge, now);
+    if (was.label === now.label || now.label === undefined) return edge;
+    const label = retext(edge.label, edgeLabelText(now.label), "centre");
+    spill(edge.id, "label", label, edge.label, `edges.${edge.id}.label`);
+    return { ...edge, label };
+  }
+
+  /** A message's label: above its arrow, centred between its participants. */
+  function relabelMessage(edge: LaidOutEdge, now: BoardEdge): LaidOutEdge {
+    const label = edge.label as NonNullable<LaidOutEdge["label"]>;
+    const number = edge.number ?? 0;
+    const text = messageText(number, now, words);
+    if (text === label.text) return edge;
+    const size = measureText(text, SMALL_FONT_SIZE);
+    const [a, b] = edge.points as [readonly [number, number], readonly [number, number]];
+    const selfLoop = edge.from === edge.to;
+    const bottom = label.y + label.height;
+    const next = {
+      ...label,
+      text,
+      width: size.width,
+      height: size.height,
+      x: selfLoop ? label.x : round((a[0] + b[0]) / 2 - size.width / 2),
+      y: round(bottom - size.height),
+    };
+    const span = selfLoop ? label.width : Math.abs(b[0] - a[0]) - 2 * MESSAGE_LABEL_PAD;
+    spill(
+      edge.id,
+      "label",
+      size,
+      { width: Math.max(span, label.width), height: label.height },
+      `edges.${edge.id}.label`,
+    );
+    return { ...edge, label: next };
+  }
+
+  /** The list line of a ref marker: its number, its label, and the ref it opens. */
+  function relabelMarker(
+    edge: LaidOutEdge,
+    marker: LaidOutRefMarker,
+    now: BoardEdge,
+  ): LaidOutRefMarker {
+    const label = now.label ? `${edgeLabelText(now.label)} ` : "";
+    const content = `${marker.number} ${label}→ ${edge.toRef}`;
+    const line = retext(marker.line, content, "left");
+    if (line === marker.line) return marker;
+    spill(edge.id, "line", line, marker.line, `edges.${edge.id}.label`);
+    return { ...marker, line };
+  }
+
+  function relabelFragment(fragment: LaidOutSequenceFragment): LaidOutSequenceFragment {
+    const fragmentsAfter = translated.fragments ?? [];
+    const now = fragmentsAfter.find((f) => f.id === fragment.id);
+    if (now === undefined) return fragment;
+    let out = fragment;
+    if (fragment.label !== undefined && now.label !== undefined) {
+      const label = retext(
+        fragment.label,
+        wrapText(now.label, MAX_TEXT_WIDTH, SMALL_FONT_SIZE),
+        "left",
+      );
+      if (label !== fragment.label) {
+        spill(fragment.id, "label", label, fragment.label, `fragments.${fragment.id}.label`);
+        out = { ...out, label };
+      }
+    }
+    const operands = fragment.operands.map((operand) => {
+      const guard = now.operands.find((o) => o.id === operand.id)?.guard;
+      if (operand.guard === undefined || guard === undefined) return operand;
+      const next = retext(
+        operand.guard,
+        wrapText(`[${guard}]`, MAX_TEXT_WIDTH, SMALL_FONT_SIZE),
+        "left",
+      );
+      if (next === operand.guard) return operand;
+      spill(operand.id, "guard", next, operand.guard, `operands.${operand.id}.guard`);
+      return { ...operand, guard: next };
+    });
+    return { ...out, operands };
+  }
+}
+
+/**
+ * A block of laid-out text with new, already wrapped, text: measured again, kept at its left
+ * edge or at its centre. The same block when the text did not change.
+ */
+function retext<T extends LaidOutText>(block: T, text: string, anchor: "left" | "centre"): T {
+  if (text === block.text) return block;
+  const size = measureText(text, block.fontSize);
+  if (anchor === "left") return { ...block, text, width: size.width, height: size.height };
+  return {
+    ...block,
+    text,
+    x: round(block.x + (block.width - size.width) / 2),
+    y: round(block.y + (block.height - size.height) / 2),
+    width: size.width,
+    height: size.height,
+  };
+}

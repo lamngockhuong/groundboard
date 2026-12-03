@@ -5,9 +5,11 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./board-words": "./src/board-words.ts",
     "./layout": "./src/layout.ts",
     "./measure": "./src/measure.ts",
     "./overlay": "./src/overlay.ts",
+    "./relabel": "./src/relabel.ts",
     "./text": "./src/text.ts",
     "./types": "./src/types.ts"
   },

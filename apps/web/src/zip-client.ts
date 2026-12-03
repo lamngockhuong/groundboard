@@ -111,6 +111,12 @@ export function describeZipNote(note: ZipNote): string {
       return note.detail
         ? t("zip.note.invalidOverlayDetail", { detail: note.detail })
         : t("zip.note.invalidOverlay");
+    case "translation-orphan":
+      return t("zip.note.translationOrphan");
+    case "invalid-translation":
+      return note.detail
+        ? t("zip.note.invalidTranslationDetail", { detail: note.detail })
+        : t("zip.note.invalidTranslation");
     case "not-json":
       return t("zip.note.notJson");
     case "invalid-board":

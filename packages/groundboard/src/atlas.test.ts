@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { buildTranslation, parseBoard, sourceHash, translatableTexts } from "@groundboard/schema";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { atlasHasProblems, buildAtlas, MAX_ATLAS_BOARDS, MAX_SPEC_ONLY_PATHS } from "./atlas.ts";
 
@@ -779,5 +780,111 @@ describe("shared layouts", () => {
         "`web:layout` is listed in the layouts of web--cart (cart) but is not a layout",
       ),
     ]);
+  });
+});
+
+describe("translations", () => {
+  /** A translation of a board: `text` for each key it gives, made from the board's current text. */
+  async function translationOf(board: unknown, lang: string, texts: Record<string, string>) {
+    const parsed = parseBoard(board);
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.error));
+    const entries = new Map<string, { text: string; from: string }>();
+    for (const item of translatableTexts(parsed.value)) {
+      const text = texts[item.key];
+      if (text !== undefined) entries.set(item.key, { text, from: await sourceHash(item.text) });
+    }
+    return buildTranslation(parsed.value, lang, entries);
+  }
+
+  test("a board with no translation file adds nothing to its entry, and no language", async () => {
+    write("web--checkout.board.json", checkoutScreen());
+    const atlas = await buildAtlas(dir, root);
+    const entry = atlas.boards[0];
+    expect(entry && "translations" in entry).toBe(false);
+    expect(entry && "lang" in entry).toBe(false);
+    expect(atlas.languages).toEqual([]);
+    expect(atlas.refs.flatMap((r) => r.definedIn).some((p) => "labels" in p)).toBe(false);
+  });
+
+  test("indexes each translation's coverage, current title and labels", async () => {
+    const board = { ...checkoutScreen(), lang: "en" };
+    write("web--checkout.board.json", board);
+    write(
+      "web--checkout.ja.json",
+      await translationOf(board, "ja", {
+        "board.title": "お支払い",
+        "nodes.pay.label": "支払う",
+      }),
+    );
+    write(
+      "web--checkout.vi.json",
+      await translationOf(board, "vi", { "nodes.back.label": "Quay lại" }),
+    );
+    const atlas = await buildAtlas(dir, root);
+    const entry = atlas.boards[0];
+    expect(entry?.lang).toBe("en");
+    expect(entry?.translations?.ja?.title).toBe("お支払い");
+    expect(entry?.translations?.ja?.coverage).toMatchObject({ fresh: 2, stale: 0 });
+    expect(entry?.translations?.vi && "title" in entry.translations.vi).toBe(false);
+    expect(atlas.languages).toEqual(["ja", "vi"]);
+    const pay = atlas.refs.find((r) => r.ref === "web:checkout/pay-button")?.definedIn[0];
+    expect(pay?.labels).toEqual({ ja: "支払う" });
+    expect(entry?.warnings).toEqual([]);
+    // Translations are never problems: the board stays ok and the problems name no translation.
+    expect(atlas.boards[0]?.status).toBe("ok");
+    expect(JSON.stringify(atlas.problems)).not.toMatch(/\.(?:ja|vi)\.json/);
+  });
+
+  test("warns about stale and orphaned translations, a missing lang, data-like text and a file with no board, without failing", async () => {
+    const board = checkoutScreen();
+    const file = await translationOf(board, "ja", {
+      "board.title": "お支払い",
+      "nodes.pay.label": "支払う sk-live-1234567890abcdefghijklmnop",
+    });
+    write("web--checkout.ja.json", {
+      ...file,
+      nodes: { ...file.nodes, gone: { label: { text: "消えた", from: "0123456789ab" } } },
+    });
+    write("web--checkout.board.json", {
+      ...board,
+      title: "Checkout page",
+      nodes: board.nodes.map((n) => (n.id === "pay" ? { ...n, label: "Pay now" } : n)),
+    });
+    write("web--gone.ja.json", file);
+    const atlas = await buildAtlas(dir, root);
+    const warnings = atlas.boards[0]?.warnings ?? [];
+    expect(warnings).toContain(
+      'web--checkout.board.json has translations but does not say its own language; set "lang", e.g. groundboard translate set-lang <lang>',
+    );
+    expect(warnings).toContain(
+      "web--checkout.ja.json: 2 translation(s) out of date, the board's text changed since: board.title, nodes.pay.label; see groundboard translate pending",
+    );
+    expect(warnings).toContain(
+      "web--checkout.ja.json: 1 translation(s) of text the board no longer has: nodes.gone.label; groundboard translate merge drops them",
+    );
+    expect(
+      warnings.some((w) => w.startsWith("web--checkout.ja.json: nodes.pay.label looks like")),
+    ).toBe(true);
+    expect(atlas.warnings).toContain("web--gone.ja.json has no web--gone.board.json beside it");
+    // A stale title is not shown as the board's title in that language.
+    expect(atlas.boards[0]?.translations?.ja && "title" in atlas.boards[0].translations.ja).toBe(
+      false,
+    );
+    // Translations are never problems: the board stays ok and the problems name no translation.
+    expect(atlas.boards[0]?.status).toBe("ok");
+    expect(JSON.stringify(atlas.problems)).not.toMatch(/\.(?:ja|vi)\.json/);
+  });
+
+  test("warns about an invalid file and a translation into the board's own language", async () => {
+    const board = { ...checkoutScreen(), lang: "en" };
+    write("web--checkout.board.json", board);
+    write("web--checkout.ja.json", "{");
+    write("web--checkout.en.json", await translationOf(board, "en", { "board.title": "Pay" }));
+    const atlas = await buildAtlas(dir, root);
+    expect(atlas.boards[0]?.warnings).toEqual([
+      "web--checkout.ja.json ignored: not valid JSON",
+      "web--checkout.en.json translates the board into the language it is written in",
+    ]);
+    expect(atlas.languages).toEqual(["en"]);
   });
 });

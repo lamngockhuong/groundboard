@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "lang": "en",
   "title": "Cart API",
   "question": "Which endpoints does the cart resource serve?",
   "tags": ["API"],

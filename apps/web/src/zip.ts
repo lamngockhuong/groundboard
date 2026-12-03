@@ -1,4 +1,11 @@
-import { type Overlay, parseBoard, parseOverlay } from "@groundboard/schema";
+import {
+  LIMITS,
+  type Overlay,
+  parseBoard,
+  parseOverlay,
+  parseTranslation,
+  type Translation,
+} from "@groundboard/schema";
 import { strFromU8, strToU8, type UnzipFileInfo, unzipSync, zipSync } from "fflate";
 import { type Scene, toScene } from "./input.ts";
 import { SLUG_PATTERN } from "./route.ts";
@@ -8,7 +15,7 @@ import { SLUG_PATTERN } from "./route.ts";
  * runs them in `zip-worker.ts`, so a large archive never blocks the tab.
  *
  * A zip holds `.groundboard/<slug>.board.json`, its layout overlay `.groundboard/<slug>.overlay.json`
- * when it has one and, optionally, `.groundboard/<slug>.excalidraw`
+ * when it has one, its translations `.groundboard/<slug>.<lang>.json` and, optionally, `.groundboard/<slug>.excalidraw`
  * and `images/<slug>.png`; boards that could not be rendered are listed in `errors.txt`.
  * Files at the root of the zip are read too, so a zip of a bare `.groundboard/` folder works.
  */
@@ -33,6 +40,8 @@ export const BOARD_SUFFIX = ".board.json";
 export const OVERLAY_SUFFIX = ".overlay.json";
 export const SCENE_SUFFIX = ".excalidraw";
 export const ERRORS_FILE = "errors.txt";
+/** `<lang>.json` after a slug and a dot: a board's translation into one language. */
+const TRANSLATION_SUFFIX = /\.([a-z]{2,3}(?:-[A-Z]{2})?)\.json$/;
 const BOARD_DIR = ".groundboard/";
 const IMAGE_DIR = "images/";
 
@@ -53,10 +62,12 @@ export type ZipNoteReason =
   | "duplicate"
   | "scene-shadowed"
   | "overlay-orphan"
+  | "translation-orphan"
   | "not-json"
   | "invalid-board"
   | "invalid-scene"
-  | "invalid-overlay";
+  | "invalid-overlay"
+  | "invalid-translation";
 
 export interface ZipNote {
   name: string;
@@ -82,6 +93,12 @@ export interface ZipOverlay {
   overlay: Overlay;
 }
 
+export interface ZipTranslation {
+  slug: string;
+  lang: string;
+  translation: Translation;
+}
+
 export type ZipRead =
   | {
       ok: true;
@@ -89,6 +106,8 @@ export type ZipRead =
       scenes: ZipScene[];
       /** Layout overlays of boards in the same zip. */
       overlays: ZipOverlay[];
+      /** Translations of boards in the same zip. */
+      translations: ZipTranslation[];
       /** Files left out on purpose: images, other files, a scene beside a board of its name. */
       skipped: ZipNote[];
       /** Boards and scenes that failed to parse or validate. */
@@ -119,7 +138,11 @@ export function isUnsafeName(name: string): boolean {
   );
 }
 
-type EntryKind = { kind: "board" | "scene" | "overlay"; slug: string } | { kind: "image" } | null;
+type EntryKind =
+  | { kind: "board" | "scene" | "overlay"; slug: string }
+  | { kind: "translation"; slug: string; lang: string }
+  | { kind: "image" }
+  | null;
 
 /** What an entry is by its name: a board or scene at the root or in `.groundboard/`, or neither. */
 function classify(name: string): EntryKind {
@@ -135,6 +158,13 @@ function classify(name: string): EntryKind {
       const slug = rest.slice(0, -suffix.length);
       return SLUG_PATTERN.test(slug) ? { kind, slug } : null;
     }
+  }
+  const translation = TRANSLATION_SUFFIX.exec(rest);
+  if (translation) {
+    const slug = rest.slice(0, translation.index);
+    return SLUG_PATTERN.test(slug)
+      ? { kind: "translation", slug, lang: translation[1] as string }
+      : null;
   }
   return null;
 }
@@ -263,6 +293,8 @@ export function readBoardZip(bytes: Uint8Array): ZipRead {
   const boardSlugs = new Set<string>();
   const sceneFiles: Array<{ name: string; slug: string; data: Uint8Array }> = [];
   const overlayFiles: Array<{ name: string; slug: string; data: Uint8Array }> = [];
+  const translationFiles: Array<{ name: string; slug: string; lang: string; data: Uint8Array }> =
+    [];
   // Sorted, so `.groundboard/x` and a root `x` resolve the same way whatever the zip's order.
   for (const name of Object.keys(files).sort()) {
     const kind = classify(name);
@@ -274,6 +306,10 @@ export function readBoardZip(bytes: Uint8Array): ZipRead {
     }
     if (kind.kind === "overlay") {
       overlayFiles.push({ name, slug: kind.slug, data });
+      continue;
+    }
+    if (kind.kind === "translation") {
+      translationFiles.push({ name, slug: kind.slug, lang: kind.lang, data });
       continue;
     }
     if (boardSlugs.has(kind.slug)) {
@@ -366,7 +402,51 @@ export function readBoardZip(bytes: Uint8Array): ZipRead {
     overlays.push({ slug, overlay: parsed.value });
   }
 
-  return { ok: true, boards, scenes, overlays, skipped, rejected };
+  const translations: ZipTranslation[] = [];
+  const translationKeys = new Set<string>();
+  for (const { name, slug, lang, data } of translationFiles) {
+    // A translation is of its own board's text; without the board here it translates nothing.
+    if (!boardSlugs.has(slug)) {
+      skipped.push({ name, reason: "translation-orphan" });
+      continue;
+    }
+    if (translationKeys.has(`${slug}.${lang}`)) {
+      skipped.push({ name, reason: "duplicate" });
+      continue;
+    }
+    // The server reads a translation file up to this size; one larger is not read here either.
+    if (data.length > LIMITS.translationBytes) {
+      rejected.push({
+        name,
+        reason: "invalid-translation",
+        detail: `the file is larger than ${LIMITS.translationBytes} bytes`,
+      });
+      continue;
+    }
+    let json: unknown;
+    try {
+      json = JSON.parse(strFromU8(data));
+    } catch {
+      rejected.push({ name, reason: "not-json" });
+      continue;
+    }
+    const parsed = parseTranslation(json);
+    if (!parsed.ok || parsed.value.lang !== lang) {
+      const issue = parsed.ok ? undefined : parsed.error[0];
+      rejected.push({
+        name,
+        reason: "invalid-translation",
+        ...(issue
+          ? { detail: issue.path ? `${issue.path}: ${issue.message}` : issue.message }
+          : { detail: `"lang" is not ${lang}` }),
+      });
+      continue;
+    }
+    translationKeys.add(`${slug}.${lang}`);
+    translations.push({ slug, lang, translation: parsed.value });
+  }
+
+  return { ok: true, boards, scenes, overlays, translations, skipped, rejected };
 }
 
 /** One file to put in a zip: a path inside it and its content. */
@@ -388,6 +468,7 @@ export function writeBoardZip(files: readonly ZipFile[]): Uint8Array {
 export const zipPaths = {
   board: (slug: string) => `${BOARD_DIR}${slug}${BOARD_SUFFIX}`,
   overlay: (slug: string) => `${BOARD_DIR}${slug}${OVERLAY_SUFFIX}`,
+  translation: (slug: string, lang: string) => `${BOARD_DIR}${slug}.${lang}.json`,
   scene: (slug: string) => `${BOARD_DIR}${slug}${SCENE_SUFFIX}`,
   image: (slug: string) => `${IMAGE_DIR}${slug}.png`,
 };

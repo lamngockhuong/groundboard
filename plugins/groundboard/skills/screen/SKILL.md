@@ -229,7 +229,9 @@ guide says, or take it from the resource's board when `/groundboard:api` has dra
    naming the role the screen serves and, when the app has several, its area (`"tags":
    ["service-admin", "announcements"]`); the viewer groups the sidebar by them. Reuse the tags
    the other boards in `.groundboard/` already use rather than coining a synonym, and keep an
-   existing board's tags on an update.
+   existing board's tags on an update. Set `lang` to the language the board's text is written in
+   (`"lang": "en"`, `"vi"`, `"ja"`); keep an existing board's `lang` when you rewrite it.
+   Translations into other languages are made with `/groundboard:translate`, never written here.
 2. Call `validate_board` with `checkSourcesRoot: "."`; fix every issue and every data warning.
 3. Call `check_atlas` and fix dangling refs (a `toRef` to a screen no board defines: map it in
    the overview first) and duplicates.

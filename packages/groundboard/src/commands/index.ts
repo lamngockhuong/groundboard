@@ -19,6 +19,7 @@ Commands:
   serve                  Run the web viewer, render API and MCP endpoint
   export --out <dir>     Write the screen atlas as a static site of the viewer and its data
   figma entry <board>    Write or check the cached Figma reference entry of one frame
+  translate <command>    Report, list and write the translations of the screen atlas
 
 Run "groundboard <command> --help" for a command's options.
 
@@ -40,6 +41,7 @@ const commands: Record<string, () => Promise<Command>> = {
   serve: async () => (await import("./serve.ts")).serveCommand,
   export: async () => (await import("./export.ts")).exportCommand,
   figma: async () => (await import("./figma.ts")).figmaCommand,
+  translate: async () => (await import("./translate.ts")).translateCommand,
 };
 
 export async function run(argv: string[], io: CliIO): Promise<number> {

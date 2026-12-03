@@ -191,6 +191,9 @@ Pick the mode:
 - Write the IR to `.groundboard/<slug>.board.json` in the repository. Commit the
   `*.board.json` files so the whole team can open them with `npx groundboard serve --atlas`;
   the `.excalidraw` files can be generated again, so committing them is the team's choice.
+- Set `lang` to the language the board's text is written in (`"lang": "en"`, `"vi"`, `"ja"`); keep
+  an existing board's `lang` when you rewrite it. Translations into other languages are made with
+  `/groundboard:translate`, never written here.
 
 ### 4. Fill `repo` for citation links
 

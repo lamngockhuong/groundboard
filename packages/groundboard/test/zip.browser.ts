@@ -20,6 +20,10 @@ const boardSlugs = readdirSync(atlasDir)
   .sort();
 /** The layout overlays beside the boards, packed as written. */
 const overlayNames = readdirSync(atlasDir).filter((name) => name.endsWith(".overlay.json"));
+/** The translations beside the boards (`<slug>.<lang>.json`), packed as written too. */
+const translationNames = readdirSync(atlasDir).filter((name) =>
+  /^[a-z0-9-]+\.[a-z]{2,3}(?:-[A-Za-z0-9]+)*\.json$/.test(name),
+);
 
 async function start(options: AppOptions) {
   const built = createApp({ host: "127.0.0.1", webRoot, ...options });
@@ -97,9 +101,11 @@ describe("zips of boards", () => {
         [
           ...boardSlugs.map((slug) => `.groundboard/${slug}.board.json`),
           ...overlayNames.map((name) => `.groundboard/${name}`),
+          ...translationNames.map((name) => `.groundboard/${name}`),
         ].sort(),
       );
-      for (const name of overlayNames) {
+      expect(translationNames.length).toBeGreaterThan(0);
+      for (const name of [...overlayNames, ...translationNames]) {
         expect(strFromU8(plain[`.groundboard/${name}`] as Uint8Array)).toBe(
           readFileSync(path.join(atlasDir, name), "utf8"),
         );

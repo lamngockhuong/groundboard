@@ -365,7 +365,7 @@ describe("tabs", () => {
       await waitForBoard(page);
       await sidebarLink(page, "Cart screen").click({ modifiers: ["Alt"] });
       await waitForBoard(page);
-      const font = page.locator(".font-picker select");
+      const font = page.getByLabel("Reading font");
       const design = page.locator(".toolbar-actions button[aria-pressed]", { hasText: "Design" });
       const sources = page.getByRole("button", { name: "Sources panel", exact: true });
       const choices = async () => ({

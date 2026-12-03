@@ -18,6 +18,8 @@ export interface LibraryEntry {
   openedAt: number;
   /** Its layout overlay: boxes moved and notes drawn in the viewer. Removed with the entry. */
   overlay?: unknown;
+  /** Its translation files' JSON, by language, from the zip it came in. Removed with the entry. */
+  translations?: Record<string, unknown>;
 }
 
 const DB_NAME = "groundboard";

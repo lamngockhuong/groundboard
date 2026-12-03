@@ -1,4 +1,5 @@
 import { type Board, type BoardEdge, type BoardNode, columnSlug } from "@groundboard/schema";
+import { BOARD_WORDS, type BoardWords } from "./board-words.ts";
 import { measureText, wrapText } from "./measure.ts";
 import { FONT_SIZE, SMALL_FONT_SIZE } from "./text.ts";
 import type { ScreenLayout, WireBox, WireRowParts, WireRowTag } from "./wireframe.ts";
@@ -46,12 +47,20 @@ export interface CardRow {
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
+/** The width the text, the guard line and the tags of a card row of `rowWidth` wrap to. */
+export function cardRowTextWidth(rowWidth: number): number {
+  return Math.max(60, rowWidth - 2 * ROW_PAD_X);
+}
+
+/** Room around a tag's text inside its outline. */
+export const TAG_TEXT_PAD_X = TAG_PAD_X;
+
 /** Stacks rows from the top of a card, each as tall as its wrapped text. */
 export function layoutCard(rows: readonly CardRow[], width = CARD_WIDTH): ScreenLayout {
   const inner = width - 2 * PADDING;
   const boxes: WireBox[] = [];
   let y = PADDING;
-  const textWidth = Math.max(60, inner - 2 * ROW_PAD_X);
+  const textWidth = cardRowTextWidth(inner);
   for (const row of rows) {
     const text = wrapText(row.text, textWidth, FONT_SIZE);
     const size = measureText(text, FONT_SIZE);
@@ -135,10 +144,11 @@ export function endpointRowText(node: Pick<BoardNode, "method" | "path" | "label
 /** The guard line of an endpoint's row, or undefined when its handler was not read. */
 export function endpointGuardText(
   node: Pick<BoardNode, "guards">,
+  words: BoardWords = BOARD_WORDS.en,
 ): { text: string; empty: boolean } | undefined {
   if (node.guards === undefined) return undefined;
-  if (node.guards.length === 0) return { text: "no guard found", empty: true };
-  return { text: `guard: ${node.guards.map((g) => g.name).join(" · ")}`, empty: false };
+  if (node.guards.length === 0) return { text: words.noGuard, empty: true };
+  return { text: words.guard(node.guards.map((g) => g.name)), empty: false };
 }
 
 /**
@@ -157,8 +167,12 @@ export function isRowTagEdge(
 }
 
 /** The text of a row tag: the edge kind and the ref without its namespace, `writes orders`. */
-export function rowTagText(kind: RowTagKind, ref: string): string {
-  return `${kind} ${ref.slice(ref.indexOf(":") + 1)}`;
+export function rowTagText(
+  kind: RowTagKind,
+  ref: string,
+  words: BoardWords = BOARD_WORDS.en,
+): string {
+  return words.rowTag(kind, ref.slice(ref.indexOf(":") + 1));
 }
 
 /**
@@ -179,26 +193,30 @@ export const infoRowId = (jobId: string, part: "trigger" | "retry") =>
   `${INFO_PREFIX}${jobId}/${part}`;
 
 /** The text of a job's trigger row: `cron 0 2 * * *`, `queue: receipts`, `event: order.paid`. */
-export function triggerRowText(trigger: NonNullable<BoardNode["trigger"]>): string {
+export function triggerRowText(
+  trigger: NonNullable<BoardNode["trigger"]>,
+  words: BoardWords = BOARD_WORDS.en,
+): string {
   switch (trigger.type) {
     case "cron":
-      return `cron ${trigger.schedule ?? ""}`.trim();
+      return words.cron(trigger.schedule ?? "");
     case "queue":
-      return `queue: ${trigger.queue ?? ""}`;
+      return words.queue(trigger.queue ?? "");
     case "event":
-      return `event: ${trigger.event ?? ""}`;
+      return words.event(trigger.event ?? "");
     default:
-      return "manual";
+      return words.manualTrigger;
   }
 }
 
 /** The text of a job's retry row, or null when it declares neither retries nor a timeout. */
-export function retryRowText(node: Pick<BoardNode, "retry" | "timeout">): string | null {
+export function retryRowText(
+  node: Pick<BoardNode, "retry" | "timeout">,
+  words: BoardWords = BOARD_WORDS.en,
+): string | null {
   const parts = [
-    node.retry
-      ? `retry ${node.retry.attempts}${node.retry.backoff ? ` (${node.retry.backoff})` : ""}`
-      : "",
-    node.timeout ? `timeout ${node.timeout}` : "",
+    node.retry ? words.retry(node.retry.attempts, node.retry.backoff) : "",
+    node.timeout ? words.timeout(node.timeout) : "",
   ].filter(Boolean);
   return parts.length > 0 ? parts.join(" · ") : null;
 }
@@ -218,7 +236,10 @@ export function columnRowText(
 }
 
 /** The rows of every card on a board, by card id, in board order. */
-export function cardRows(board: Pick<Board, "nodes" | "edges">): Map<string, CardRow[]> {
+export function cardRows(
+  board: Pick<Board, "nodes" | "edges">,
+  words: BoardWords = BOARD_WORDS.en,
+): Map<string, CardRow[]> {
   const cards = new Map<string, CardRow[]>();
   for (const node of board.nodes) {
     if (node.kind in CARD_KINDS) cards.set(node.id, []);
@@ -231,14 +252,14 @@ export function cardRows(board: Pick<Board, "nodes" | "edges">): Map<string, Car
       edgeId: edge.id,
       ref: edge.toRef,
       kind: edge.kind,
-      text: rowTagText(edge.kind, edge.toRef),
+      text: rowTagText(edge.kind, edge.toRef, words),
     };
     tagsOf.set(edge.from, [...(tagsOf.get(edge.from) ?? []), tag]);
   }
   for (const node of board.nodes) {
     if (node.kind !== "endpoint" || node.parentId === undefined) continue;
     const row: CardRow = { id: node.id, text: endpointRowText(node) };
-    const guard = endpointGuardText(node);
+    const guard = endpointGuardText(node, words);
     if (guard !== undefined) row.guard = guard;
     const tags = tagsOf.get(node.id);
     if (tags !== undefined) row.tags = tags;
@@ -266,8 +287,8 @@ export function cardRows(board: Pick<Board, "nodes" | "edges">): Map<string, Car
     if (node.kind !== "job") continue;
     const rows = cards.get(node.id) as CardRow[];
     if (node.trigger)
-      rows.push({ id: infoRowId(node.id, "trigger"), text: triggerRowText(node.trigger) });
-    const retry = retryRowText(node);
+      rows.push({ id: infoRowId(node.id, "trigger"), text: triggerRowText(node.trigger, words) });
+    const retry = retryRowText(node, words);
     if (retry !== null) rows.push({ id: infoRowId(node.id, "retry"), text: retry });
   }
   return cards;

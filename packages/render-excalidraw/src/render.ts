@@ -1,3 +1,4 @@
+import { BOARD_WORDS, type BoardWords } from "@groundboard/layout/board-words";
 import { wrapText } from "@groundboard/layout/measure";
 import { FONT_SIZE, measureText, SMALL_FONT_SIZE } from "@groundboard/layout/text";
 import type {
@@ -19,14 +20,11 @@ import {
   findColumn,
   type Grounding,
   isCheckable,
-  type LayoutOrigin,
   MESSAGE_TYPES,
-  type MessageType,
   messageOrder,
   type NodeKind,
   operandRuns,
   PARTICIPANT_CATEGORIES,
-  type ParticipantCategory,
 } from "@groundboard/schema";
 import {
   type ArrowElement,
@@ -58,7 +56,6 @@ import {
   FLOW_KINDS,
   GROUP_TINTS,
   INK,
-  KIND_LABELS,
   LINK_COLOR,
   MESSAGE_STYLES,
   MUTED,
@@ -94,6 +91,11 @@ export interface RenderOptions {
   references?: ReadonlyMap<string, ReferenceImage>;
   /** Notes of the board's layout overlay, placed by `applyOverlay`; drawn on top. */
   notes?: readonly PlacedNote[];
+  /**
+   * The words drawn on the board that do not come from it (the status line, tags, frame names,
+   * the legend). English when absent, so a scene is what it always was.
+   */
+  words?: BoardWords;
 }
 
 const BINDING_GAP = 4;
@@ -143,18 +145,29 @@ export function sourceLink(repo: Board["repo"], source: BoardSource): string | n
   }
 }
 
+/** `url` without the slashes it ends with, cut by a scan back from its end. */
+function withoutTrailingSlashes(url: string): string {
+  let end = url.length;
+  while (end > 0 && url[end - 1] === "/") end--;
+  return url.slice(0, end);
+}
+
 function blobLink(repo: Board["repo"], filePath: string, anchor: string): string | null {
   if (!repo?.url || !repo.commit) return null;
-  const base = repo.url.replace(/\/+$/, "").replace(/\.git$/, "");
+  const trimmed = withoutTrailingSlashes(repo.url);
+  const base = trimmed.endsWith(".git") ? trimmed.slice(0, -".git".length) : trimmed;
   const encoded = filePath.split("/").map(encodeURIComponent).join("/");
   return `${base}/blob/${repo.commit}/${encoded}${anchor}`;
 }
 
-export function statusLine(sourcesChecked: SourcesChecked | null | undefined): string {
-  if (!sourcesChecked) return "Sources NOT checked";
+export function statusLine(
+  sourcesChecked: SourcesChecked | null | undefined,
+  words: BoardWords = BOARD_WORDS.en,
+): string {
+  if (!sourcesChecked) return words.sourcesNotChecked;
   return sourcesChecked.commit
-    ? `Sources checked against commit ${sourcesChecked.commit}`
-    : `Sources checked against the ${sourcesChecked.root}`;
+    ? words.sourcesCheckedAgainstCommit(sourcesChecked.commit)
+    : words.sourcesCheckedAgainstRoot(sourcesChecked.root);
 }
 
 /**
@@ -267,18 +280,19 @@ function sourceData(source: BoardSource, repo: Board["repo"]): Record<string, un
 
 /** Font size of the tag drawn on a claim backed only by a specification, or added by hand. */
 const TAG_FONT_SIZE = 12;
-const SPEC_TAG = "spec";
-/** The tag of a claim a person added or reworded in the viewer: not checked against sources. */
-export const MANUAL_TAG = "manual";
 
-/** A small tag at (x, y), carrying the claim's data so selecting it selects the claim. */
+/**
+ * A small tag at (x, y), carrying the claim's data so selecting it selects the claim. `label`
+ * is the words' `specTag` for a claim backed by a specification only, `manualTag` for one a
+ * person added or reworded in the viewer.
+ */
 function specTag(
   id: string,
   x: number,
   y: number,
-  props: { frameId?: string | null; customData?: Record<string, unknown>; label?: string },
+  props: { frameId?: string | null; customData?: Record<string, unknown>; label: string },
 ): TextElement {
-  const label = props.label ?? SPEC_TAG;
+  const label = props.label;
   const size = measureText(label, TAG_FONT_SIZE);
   return text({
     id,
@@ -296,21 +310,13 @@ function specTag(
   });
 }
 
-/** How a screen's layout origin reads in its frame name. */
-const ORIGIN_LABELS: Record<LayoutOrigin, string> = {
-  figma: "from Figma",
-  screenshot: "from a screenshot, not re-checkable",
-  mockup: "from a client mockup",
-  doc: "described in a document, no layout yet",
-  code: "inferred from code",
-};
-
 /** Maps a laid-out board to an `.excalidraw` scene. Imports only layout types and text helpers. */
 export function renderExcalidraw(
   laidOut: LaidOutBoard,
   board: Board,
   options: RenderOptions = {},
 ): ExcalidrawScene {
+  const words = options.words ?? BOARD_WORDS.en;
   const groups = new Map(laidOut.groups.map((g) => [g.id, g]));
   const nodes = new Map(laidOut.nodes.map((n) => [n.id, n]));
   const boardNodes = new Map(board.nodes.map((n) => [n.id, n]));
@@ -360,10 +366,13 @@ export function renderExcalidraw(
     };
   };
   /** Dotted outline and a tag: backed by a specification only, or added by hand. */
-  const markOf = (on: "node" | "edge", id: string): { dotted: boolean; tag?: string } => {
-    if (manualIds.has(`${on}:${id}`)) return { dotted: true, tag: MANUAL_TAG };
+  const markOf = (
+    on: "node" | "edge",
+    id: string,
+  ): { dotted: boolean; manual?: true; tag?: string } => {
+    if (manualIds.has(`${on}:${id}`)) return { dotted: true, manual: true, tag: words.manualTag };
     const spec = (on === "node" ? nodeGrounding : edgeGrounding).get(id) === "spec";
-    return spec ? { dotted: true, tag: SPEC_TAG } : { dotted: false };
+    return spec ? { dotted: true, tag: words.specTag } : { dotted: false };
   };
 
   /** The top-level group (rendered as a frame) that contains a group. */
@@ -418,7 +427,7 @@ export function renderExcalidraw(
     y: number,
     customData: Record<string, unknown>,
     label?: string,
-  ) => specTag(id, x, y, { customData, ...(label ? { label } : {}) });
+  ) => specTag(id, x, y, { customData, label: label ?? words.specTag });
   for (const edge of laidOut.edges) {
     if (laidOut.sequence !== undefined) {
       // A message: its number, how it is sent, its two participants and the ref it reaches.
@@ -519,7 +528,7 @@ export function renderExcalidraw(
       tag = specTag(`${id}/spec`, cx + 6, cy + (edge.label ? edge.label.height / 2 + 2 : 2), {
         frameId,
         customData: el.customData ?? {},
-        ...(mark.tag ? { label: mark.tag } : {}),
+        label: mark.tag ?? words.specTag,
       });
     }
     arrows.push({ el, ...(label ? { label } : {}), ...(tag ? { tag } : {}) });
@@ -735,7 +744,7 @@ export function renderExcalidraw(
           y: node.y,
           width: node.width,
           height: node.height,
-          name: `${source.label} · ${source.kind === "screen" ? ORIGIN_LABELS[origin] : `${KIND_LABELS[source.kind]}${source.pathPrefix ? ` ${source.pathPrefix}` : ""}`}${mark.tag === MANUAL_TAG ? " · manual" : specOnly ? " · spec only" : ""}`,
+          name: `${source.label} · ${source.kind === "screen" ? words.layoutOrigin[origin] : `${words.nodeKind[source.kind]}${source.pathPrefix ? ` ${source.pathPrefix}` : ""}`}${mark.manual ? ` · ${words.manualFrame}` : specOnly ? ` · ${words.specOnlyFrame}` : ""}`,
           boundElements: arrowsHere.length > 0 ? arrowsHere : null,
           link,
           customData,
@@ -752,7 +761,12 @@ export function renderExcalidraw(
           dotted: specOnly,
           ...(mark.tag ? { tag: mark.tag } : {}),
         }),
-        ...renderRowParts(node, customData, rowTagData, guardSpecOnly(source)),
+        ...renderRowParts(
+          node,
+          customData,
+          rowTagData,
+          guardSpecOnly(source) ? words.specTag : undefined,
+        ),
       );
       continue;
     }
@@ -835,13 +849,13 @@ export function renderExcalidraw(
         frameId,
       }),
     );
-    if (mark.tag === MANUAL_TAG) {
+    if (mark.manual) {
       // Above the box's top left corner: what a person added is never read as checked.
       nodeElements.push(
         specTag(`${shapeId}/manual`, node.x, node.y - TAG_FONT_SIZE * 1.25 - 2, {
           frameId,
           customData,
-          label: MANUAL_TAG,
+          label: words.manualTag,
         }),
       );
     }
@@ -886,11 +900,12 @@ export function renderExcalidraw(
     board,
     specClaims,
     drawn.images.length > 0,
+    words,
   );
   const codeClaims = claims.filter((c) => c.grounding === "code").length;
   const coverage =
-    codeClaims === claims.length ? null : `${codeClaims} of ${claims.length} claims backed by code`;
-  const title = renderTitle(laidOut, board, options.sourcesChecked ?? null, coverage);
+    codeClaims === claims.length ? null : words.claimsBackedByCode(codeClaims, claims.length);
+  const title = renderTitle(laidOut, board, options.sourcesChecked ?? null, coverage, words);
 
   return {
     type: "excalidraw",
@@ -963,7 +978,7 @@ function renderRow(
     }),
   ];
   if (options.dotted) {
-    const label = options.tag ?? SPEC_TAG;
+    const label = options.tag ?? BOARD_WORDS.en.specTag;
     const size = measureText(label, TAG_FONT_SIZE);
     out.push(
       specTag(`${id}/spec`, node.x + node.width - size.width - 6, node.y + 2, {
@@ -985,7 +1000,8 @@ function renderRowParts(
   node: LaidOutNode,
   customData: Record<string, unknown>,
   tagData: ReadonlyMap<string, { customData: Record<string, unknown>; dotted: boolean }>,
-  guardSpec = false,
+  /** The tag of a guard line backed by a specification only; none when it is backed by code. */
+  guardSpecTag?: string,
 ): ExcalidrawElement[] {
   const parts = node.rowParts;
   if (parts === undefined) return [];
@@ -1008,7 +1024,7 @@ function renderRowParts(
         customData,
       }),
     );
-    if (guardSpec) {
+    if (guardSpecTag !== undefined) {
       // Backed by a specification only, like any spec claim: tagged so.
       out.push(
         specTag(
@@ -1018,6 +1034,7 @@ function renderRowParts(
           {
             frameId,
             customData,
+            label: guardSpecTag,
           },
         ),
       );
@@ -1067,7 +1084,7 @@ interface WireOptions {
   hasChildren: boolean;
   /** Backed only by a specification, or added by hand: dotted outline and a tag. */
   specOnly: boolean;
-  /** The tag's text; "spec" when absent. */
+  /** The tag's text; the English `specTag` when absent. */
   tag?: string;
 }
 
@@ -1220,7 +1237,7 @@ function renderWire(
 
   if (options.specOnly) {
     // Top right, left of the handler dot, inside the element's box.
-    const label = options.tag ?? SPEC_TAG;
+    const label = options.tag ?? BOARD_WORDS.en.specTag;
     const tag = measureText(label, TAG_FONT_SIZE);
     out.push(
       specTag(`${id}/spec`, Math.max(node.x, node.x + node.width - 16 - tag.width), node.y + 1, {
@@ -1357,20 +1374,6 @@ function renderChip(
   ];
 }
 
-/** How each participant category and message type reads in the legend. */
-const PARTICIPANT_LABELS: Record<ParticipantCategory, string> = {
-  person: "person",
-  system: "system (ours)",
-  external: "external service",
-  database: "database",
-  queue: "queue",
-};
-const MESSAGE_LABELS: Record<MessageType, string> = {
-  sync: "call, waits for the answer",
-  reply: "reply",
-  async: "message, does not wait (async)",
-};
-
 type LegendRow = {
   key: string;
   label: string;
@@ -1388,6 +1391,7 @@ function renderLegend(
   board: Board,
   specClaims: boolean,
   references: boolean,
+  words: BoardWords,
 ): ExcalidrawElement[] {
   const rowHeight = 40;
   const rows: LegendRow[] = [];
@@ -1398,7 +1402,7 @@ function renderLegend(
       const style = PARTICIPANT_STYLES[category];
       rows.push({
         key: `participant-${category}`,
-        label: PARTICIPANT_LABELS[category],
+        label: words.participantLegend[category],
         swatch: (id, sx, sy) =>
           category === "person"
             ? shape("ellipse", {
@@ -1428,7 +1432,7 @@ function renderLegend(
       const style = MESSAGE_STYLES[type];
       rows.push({
         key: `message-${type}`,
-        label: MESSAGE_LABELS[type],
+        label: words.messageLegend[type],
         swatch: (id, sx, sy) =>
           arrow({
             id,
@@ -1455,7 +1459,7 @@ function renderLegend(
       const style = NODE_STYLES[kind];
       rows.push({
         key: kind,
-        label: KIND_LABELS[kind],
+        label: words.nodeKind[kind],
         swatch: (id, sx, sy) => {
           if (kind === "note") {
             const size = measureText("Aa", SMALL_FONT_SIZE);
@@ -1497,14 +1501,14 @@ function renderLegend(
   if (kinds.has("element")) {
     rows.push({
       key: "element-action",
-      label: "element with a cited handler",
+      label: words.legendElementAction,
       swatch: (id, sx, sy) =>
         box(id, sx, sy, { backgroundColor: "#e9ecef", roundness: { type: 3 } }),
     });
     if (board.nodes.some((n) => n.unresolved !== undefined)) {
       rows.push({
         key: "element-unresolved",
-        label: "? handler not found",
+        label: words.legendElementUnresolved,
         swatch: (id, sx, sy) => box(id, sx, sy, { strokeColor: UNRESOLVED_COLOR }),
       });
     }
@@ -1512,7 +1516,7 @@ function renderLegend(
   if (laidOut.nodes.some((n) => n.shape === "chip")) {
     rows.push({
       key: "ref",
-      label: "screen on another board",
+      label: words.legendScreenRef,
       swatch: (id, sx, sy) =>
         box(id, sx, sy, { strokeColor: ACCENT, strokeStyle: "dashed", roundness: { type: 3 } }),
     });
@@ -1541,7 +1545,7 @@ function renderLegend(
   if (laidOut.edges.some((e) => e.marker !== undefined)) {
     rows.push({
       key: "ref-marker",
-      label: "1 → ref: opens a screen on another board",
+      label: words.legendRefMarker,
       swatch: (id, sx, sy) =>
         shape("rectangle", {
           id,
@@ -1559,7 +1563,7 @@ function renderLegend(
   if (laidOut.edges.some((e) => e.inRow !== undefined)) {
     rows.push({
       key: "row-tag",
-      label: "reads / writes / enqueues: a table or job on another board",
+      label: words.legendRowTag,
       swatch: (id, sx, sy) =>
         shape("rectangle", {
           id,
@@ -1577,14 +1581,14 @@ function renderLegend(
   if (laidOut.edges.some((e) => e.kind === "navigates" && e.marker === undefined)) {
     rows.push({
       key: "navigates",
-      label: screenTransitions ? "navigates: opens another screen" : "navigates",
+      label: screenTransitions ? words.legendNavigatesScreen : words.legendNavigates,
       swatch: edgeSwatch(ACCENT),
     });
   }
   if (screenTransitions) {
     rows.push({
       key: "transition",
-      label: "transition: another state of the same screen",
+      label: words.legendTransition,
       swatch: edgeSwatch(EDGE_STYLES.transition.strokeColor),
     });
   }
@@ -1592,7 +1596,7 @@ function renderLegend(
   if (specClaims) {
     rows.push({
       key: "spec",
-      label: "spec only: a document, Figma, mockup or link; no code yet",
+      label: words.legendSpecOnly,
       swatch: (id, sx, sy) =>
         box(id, sx, sy, {
           strokeColor: SPEC_COLOR,
@@ -1605,7 +1609,7 @@ function renderLegend(
   if (references) {
     rows.push({
       key: "reference",
-      label: "Figma reference: boxes and numbers match the wireframe",
+      label: words.legendFigmaReference,
       swatch: (id, sx, sy) => box(id, sx, sy, { strokeColor: LINK_COLOR, strokeWidth: 2 }),
     });
   }
@@ -1644,7 +1648,7 @@ function renderLegend(
       y,
       width,
       height: 20 + rows.length * rowHeight,
-      name: "Legend",
+      name: words.legendTitle,
     }),
   );
   return out;
@@ -1655,13 +1659,14 @@ function renderTitle(
   board: Board,
   sourcesChecked: SourcesChecked | null,
   coverage: string | null,
+  words: BoardWords,
 ): ExcalidrawElement[] {
   const maxWidth = Math.max(600, laidOut.width - 40);
   const titleSize = 28;
   const questionSize = 20;
   const titleText = wrapText(board.title, maxWidth, titleSize);
   const questionText = wrapText(board.question, maxWidth, questionSize);
-  const status = statusLine(sourcesChecked);
+  const status = statusLine(sourcesChecked, words);
   const t = measureText(titleText, titleSize);
   const q = measureText(questionText, questionSize);
   const s = measureText(status, FONT_SIZE);
@@ -1669,13 +1674,12 @@ function renderTitle(
   const notes: Array<{ id: string; text: string }> = [];
   const unchecked = board.sources.filter((source) => !isCheckable(source));
   if (unchecked.length > 0) {
-    const plural = unchecked.length === 1 ? "" : "s";
     // A board whose only unchecked sources are Figma nodes keeps the wording it always had.
     notes.push({
       id: "title-figma",
       text: unchecked.every((source) => source.kind === "figma")
-        ? `${unchecked.length} Figma source${plural} not checked`
-        : `${unchecked.length} source${plural} not checked (Figma, links, mockups without a file)`,
+        ? words.figmaSourcesNotChecked(unchecked.length)
+        : words.sourcesNotCheckedMixed(unchecked.length),
     });
   }
   if (coverage !== null) notes.push({ id: "title-grounding", text: coverage });

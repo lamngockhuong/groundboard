@@ -365,6 +365,10 @@ number; the label carries the semantic colour, the number stays ink. The groundi
 a 0.6rem bar (green, spec blue, amber) with a legend in words and counts. "Needs attention"
 lists invalid then stale boards, each with a status chip, a link, the board kind and the
 reason in words; with none, one green line with a check says every board matches the code.
+While the boards are shown in a translation, a coverage card names the language in that
+language, shows the texts translated as a 0.6rem `<progress>` bar (green on the neutral track)
+with the count in words, the number of boards with no translation, and links to the boards whose
+translation is out of date.
 
 ### Board toolbar
 Back and Forward (`Alt+←` and `Alt+→`, arrows rather than chevrons, disabled when there is
@@ -374,8 +378,15 @@ group's name, the previous board (`[`), where the board sits in its group ("2/5"
 "Board 2 of 5 in Screens") and the next board (`]`); Alt and a click on a step opens the board
 in a new tab. The chevrons sit inside the group's control so they read as moving through the
 group, never as history. Then the board title, a status chip ("Stale · N sources" or "Up to
-date"), the layout-origin badge, then the reading font, the Export menu and the source panel
-toggle (pressed while the panel shows). At the start or end of a group the step button is
+date"), the layout-origin badge, then the reading font, the content language (only when the atlas
+has a translation), the Export menu and the source panel toggle (pressed while the panel
+shows). The content language looks like the reading font: a globe icon and a borderless select,
+labelled "Language of the boards" for screen readers, offering "Original (English)" after the
+board's `lang` and each language by its own name (日本語, Tiếng Việt), each option with its `lang`.
+It is apart from the interface language in Settings. While a translation shows, a muted badge
+under the title says "A translation to read by. The original text is what counts.", how many
+texts are translated when not all, and how many run past their box; a board with no
+translation into the language says so and shows its source. At the start or end of a group the step button is
 disabled and its label says why. A pasted board under an atlas shows Back and Forward and the
 title; without an atlas, the title only.
 
@@ -396,6 +407,10 @@ through `aria-live`), the seconds per step (1 to 5) and exit; `→`, `←`, Spac
 same. With `prefers-reduced-motion`, arrows only change colour and each step shows at once.
 
 ### Edit mode
+Edit mode always works on the text as written: a translation on screen goes back to the source,
+the content-language select is disabled and the badge says "Editing shows the original text".
+"Done" brings the translation back; once an edit was drawn, the source stays until the board is
+opened again, and the badge says so.
 "Edit" opens a panel on the right of the canvas. Fields are 2.25rem tall with a hairline field
 border and the accent focus ring; a hint in `muted` sits under a field when it needs one. "Add
 a node" lists the kinds as radio cards in groups (flows, screens, API, database, jobs), the
@@ -477,7 +492,10 @@ opens a board or ref where an ordinary click would; Ctrl Enter (Cmd Enter on mac
 in a new tab, which a muted footer line says where tabs show.
 
 ### Source panel (signature)
-Right-hand panel listing what the selected nodes cite. Each node is a section with a mono
+Right-hand panel listing what the selected nodes cite. Shown in a translation, each text carries
+the `lang` it is shown in; a text out of date or not translated shows the source with a badge,
+"Translation out of date" or "Not translated", explained in words, never by colour; a
+collapsed "Original text" (`<details>`) holds the texts as written where they differ. Each node is a section with a mono
 id, a kind chip, a grounding tag, and a list of citations on paper tiles. A tile shows the
 location on top and the quote below it in a mono block on sheet. A citation the board check
 found changed gets an amber border with a 3px amber left edge and the line "This source

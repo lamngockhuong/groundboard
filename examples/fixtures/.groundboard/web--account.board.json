@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "lang": "en",
   "title": "Account screen (not built yet)",
   "question": "What should the account screen show and do, according to the requirements?",
   "tags": ["Web", "Spec"],

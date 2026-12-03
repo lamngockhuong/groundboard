@@ -22,3 +22,9 @@ export {
   sourceLink,
   statusLine,
 } from "./render.ts";
+export {
+  renderTranslation,
+  TEXT_SIZED,
+  type TranslatedScene,
+  type TranslationInput,
+} from "./translate.ts";

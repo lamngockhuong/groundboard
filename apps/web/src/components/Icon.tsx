@@ -47,6 +47,8 @@ const PATHS = {
   copy: "M9 9h10v11H9zM15 9V4H5v11h4",
   /** Two lifelines and the messages between them. */
   sequence: "M6 3v18M18 3v18M6 8h12m-3-2 3 2-3 2M18 15H6m3-2-3 2 3 2",
+  language:
+    "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3.5 9h17M3.5 15h17M12 3c-2.5 2.6-3.6 5.6-3.6 9s1.1 6.4 3.6 9c2.5-2.6 3.6-5.6 3.6-9S14.5 5.6 12 3z",
 } as const;
 
 export type IconName = keyof typeof PATHS;

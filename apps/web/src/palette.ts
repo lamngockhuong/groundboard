@@ -1,5 +1,6 @@
 import type { AtlasBoard, AtlasIndex, AtlasRef } from "./api.ts";
 import { orderedBoards } from "./atlas-nav.ts";
+import { type ContentLang, languageName } from "./content-lang.ts";
 import { t } from "./i18n.ts";
 import type { BoardNode } from "./sources.ts";
 
@@ -7,12 +8,11 @@ import type { BoardNode } from "./sources.ts";
 export const PALETTE_LIMIT = 8;
 
 /** Something the viewer does, rather than a place to go. */
-export interface PaletteCommand {
-  id: "openBeside";
+export type PaletteCommand = {
   title: string;
   /** Other words it is found by. */
   keywords: string[];
-}
+} & ({ id: "openBeside" } | { id: "contentLang"; lang: ContentLang });
 
 export type PaletteItem =
   | { type: "board"; board: AtlasBoard }
@@ -53,21 +53,43 @@ function pick<T>(items: readonly T[], needle: string, fields: (item: T) => strin
 /**
  * The commands the palette offers now. Opening the board on screen beside it needs an atlas
  * of more than one board, an atlas board on screen, and a screen wide enough for two panes.
+ * Showing the boards in another language needs an atlas with a translation: one command for
+ * each language but the one shown, the text as written included.
  */
 export function paletteCommands(context: {
   boardCount: number;
   /** An atlas board is on screen (a pasted board has no address to open again). */
   boardOnScreen: boolean;
   twoPanes: boolean;
+  /** Every language some board is translated into. */
+  languages?: readonly string[];
+  /** The language the boards are shown in now. */
+  contentLang?: ContentLang;
 }): PaletteCommand[] {
-  if (context.boardCount < 2 || !context.boardOnScreen || !context.twoPanes) return [];
-  return [
-    {
+  const commands: PaletteCommand[] = [];
+  if (context.boardCount >= 2 && context.boardOnScreen && context.twoPanes) {
+    commands.push({
       id: "openBeside",
       title: t("palette.openBeside"),
       keywords: [t("split.openBeside"), "split", "side"],
-    },
-  ];
+    });
+  }
+  const languages = context.languages ?? [];
+  if (languages.length > 0) {
+    const shown = context.contentLang ?? "source";
+    for (const lang of ["source", ...languages]) {
+      if (lang === shown) continue;
+      const name = lang === "source" ? null : languageName(lang);
+      commands.push({
+        id: "contentLang",
+        lang,
+        title:
+          name === null ? t("palette.contentLangSource") : t("palette.contentLang", { lang: name }),
+        keywords: [t("contentLang.label"), "language", ...(name === null ? [] : [name, lang])],
+      });
+    }
+  }
+  return commands;
 }
 
 /** The palette results for a query: boards, nodes of the board on screen, refs, commands. */
@@ -83,7 +105,11 @@ export function searchPalette(
   const groups: PaletteGroup[] = [];
   const { atlas, nodes, commands = [] } = sources;
   if (atlas) {
-    const boards = pick(orderedBoards(atlas), needle, (b) => [b.title, b.slug]);
+    const boards = pick(orderedBoards(atlas), needle, (b) => [
+      b.title,
+      b.slug,
+      ...(b.sourceTitle !== undefined ? [b.sourceTitle] : []),
+    ]);
     if (boards.length > 0) {
       groups.push({
         title: t("palette.boards"),

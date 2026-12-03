@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "lang": "en",
   "title": "Track an order (mobile)",
   "question": "What happens after a customer places an order on the phone, until they see its status?",
   "tags": ["Flows", "Mobile", "Orders"],

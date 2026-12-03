@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { LIMITS } from "@groundboard/schema";
 import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import {
@@ -213,6 +214,62 @@ describe("readBoardZip overlays", () => {
     );
     expect(read.ok && read.overlays).toEqual([]);
     expect(read.ok && read.rejected.map((r) => r.reason)).toEqual(["invalid-overlay"]);
+  });
+});
+
+describe("readBoardZip translations", () => {
+  const ja = JSON.stringify({ schemaVersion: 1, lang: "ja" });
+
+  it("reads a board's translation, and skips one without its board", () => {
+    const read = readBoardZip(
+      zipOf({
+        [zipPaths.board("checkout")]: boardText,
+        [zipPaths.translation("checkout", "ja")]: ja,
+        [zipPaths.translation("ghost", "ja")]: ja,
+      }),
+    );
+    expect(read.ok && read.translations.map((t) => [t.slug, t.lang, t.translation.lang])).toEqual([
+      ["checkout", "ja", "ja"],
+    ]);
+    expect(read.ok && read.skipped).toEqual([
+      { name: ".groundboard/ghost.ja.json", reason: "translation-orphan" },
+    ]);
+  });
+
+  it("rejects a translation whose language is not the one its name says, or that is not one", () => {
+    const read = readBoardZip(
+      zipOf({
+        [zipPaths.board("checkout")]: boardText,
+        [zipPaths.translation("checkout", "vi")]: ja,
+        [zipPaths.translation("checkout", "ko")]: JSON.stringify({ schemaVersion: 2 }),
+      }),
+    );
+    expect(read.ok && read.translations).toEqual([]);
+    expect(read.ok && read.rejected.map((r) => [r.name, r.reason])).toEqual([
+      [".groundboard/checkout.ko.json", "invalid-translation"],
+      [".groundboard/checkout.vi.json", "invalid-translation"],
+    ]);
+  });
+
+  it("rejects a translation larger than the server reads", () => {
+    // Random text, so the zip does not refuse it for compressing too well.
+    const noise = Array.from({ length: LIMITS.translationBytes / 8 + 1 }, () =>
+      Math.random().toString(36).slice(2, 10).padEnd(8, "0"),
+    ).join("");
+    const read = readBoardZip(
+      zipOf({
+        [zipPaths.board("checkout")]: boardText,
+        [zipPaths.translation("checkout", "ja")]: `{"schemaVersion":1,"lang":"ja","x":"${noise}"}`,
+      }),
+    );
+    expect(read.ok && read.translations).toEqual([]);
+    expect(read.ok && read.rejected).toEqual([
+      {
+        name: ".groundboard/checkout.ja.json",
+        reason: "invalid-translation",
+        detail: `the file is larger than ${LIMITS.translationBytes} bytes`,
+      },
+    ]);
   });
 });
 

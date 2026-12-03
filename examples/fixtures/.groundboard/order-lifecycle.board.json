@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "lang": "en",
   "title": "Order state machine",
   "question": "Why can a packed order not be refunded directly?",
   "tags": ["Orders"],

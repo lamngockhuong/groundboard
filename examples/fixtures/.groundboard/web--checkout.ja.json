@@ -1,0 +1,144 @@
+{
+  "schemaVersion": 1,
+  "lang": "ja",
+  "board": {
+    "title": {
+      "text": "購入手続き画面",
+      "from": "dfdd619356b4"
+    },
+    "question": {
+      "text": "購入手続き画面には何があり、各操作は何をしますか？",
+      "from": "aa3ecad265fb"
+    }
+  },
+  "nodes": {
+    "checkout": {
+      "label": {
+        "text": "購入手続き",
+        "from": "99e71f48c48f"
+      }
+    },
+    "header": {
+      "label": {
+        "text": "ショップヘッダー",
+        "from": "2997c57e639b"
+      }
+    },
+    "logo": {
+      "label": {
+        "text": "ショップロゴ",
+        "from": "f6304aab1206"
+      }
+    },
+    "shop-name": {
+      "label": {
+        "text": "ショップ",
+        "from": "d00aae6b7fbf"
+      }
+    },
+    "title": {
+      "label": {
+        "text": "購入手続き",
+        "from": "99e71f48c48f"
+      }
+    },
+    "body": {
+      "label": {
+        "text": "支払いと注文内容",
+        "from": "e7ae04f0f849"
+      }
+    },
+    "form": {
+      "label": {
+        "text": "支払いフォーム",
+        "from": "523c2c8013c2"
+      }
+    },
+    "name": {
+      "label": {
+        "text": "氏名",
+        "from": "dcd1d5223f73"
+      },
+      "action": {
+        "text": "顧客の氏名を注文フォームに保存します",
+        "from": "5c0c25f6ce21"
+      }
+    },
+    "email": {
+      "label": {
+        "text": "メールアドレス",
+        "from": "969ccbd3cf63"
+      },
+      "action": {
+        "text": "メールアドレスを注文フォームに保存します",
+        "from": "c85d8cc96d67"
+      }
+    },
+    "card": {
+      "label": {
+        "text": "カード番号",
+        "from": "816fca150c81"
+      },
+      "action": {
+        "text": "カード番号を注文フォームに保存します",
+        "from": "7bcf61ad91af"
+      }
+    },
+    "terms": {
+      "label": {
+        "text": "利用規約に同意する",
+        "from": "0fb654447eb5"
+      },
+      "action": {
+        "text": "利用規約への同意を記録します。同意がないと placeOrder は注文を拒否します",
+        "from": "5058c5ef64c3"
+      }
+    },
+    "pay": {
+      "label": {
+        "text": "支払う",
+        "from": "723afa394dae"
+      },
+      "action": {
+        "text": "注文を確定します",
+        "from": "4b89e9d2e3ae"
+      }
+    },
+    "summary": {
+      "label": {
+        "text": "注文内容",
+        "from": "6c200a8a390e"
+      }
+    },
+    "item-count": {
+      "label": {
+        "text": "カート内の商品",
+        "from": "ac154c5bfc19"
+      }
+    },
+    "total": {
+      "label": {
+        "text": "注文合計",
+        "from": "51bfcbca9c67"
+      }
+    },
+    "back": {
+      "label": {
+        "text": "カートに戻る",
+        "from": "3f1098bd0f49"
+      },
+      "action": {
+        "text": "カートを開きます",
+        "from": "c95a5e47bcbf"
+      }
+    }
+  },
+  "edges": {
+    "pay-home": {
+      "label": {
+        "text": "支払い後",
+        "from": "778fed3c950c"
+      }
+    }
+  }
+}

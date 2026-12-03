@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "lang": "en",
   "title": "Order detail screen (mobile)",
   "question": "What does the order detail screen show while the order loads, when it fails and once it is loaded?",
   "tags": ["Mobile", "Orders"],

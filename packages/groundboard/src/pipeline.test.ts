@@ -1,5 +1,12 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import {
+  buildTranslation,
+  LIMITS,
+  parseBoard,
+  sourceHash,
+  translatableTexts,
+} from "@groundboard/schema";
 import { describe, expect, test } from "vitest";
 import { renderBoard, SOURCES_NOT_CHECKED, validateBoard } from "./pipeline.ts";
 
@@ -195,5 +202,66 @@ describe("a board's own direction", () => {
     const result = await renderBoard(board);
     expect(result.ok, JSON.stringify(result.issues)).toBe(true);
     expect(result.warnings.some((w) => WIDE.test(w))).toBe(false);
+  });
+});
+
+describe("translations", () => {
+  async function translate(board: unknown, lang: string, prefix: string) {
+    const parsed = parseBoard(board);
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.error));
+    const entries = new Map<string, { text: string; from: string }>();
+    for (const item of translatableTexts(parsed.value)) {
+      entries.set(item.key, { text: `${prefix} ${item.text}`, from: await sourceHash(item.text) });
+    }
+    return buildTranslation(parsed.value, lang, entries);
+  }
+
+  test("draws each translation as a patch of the one source scene, with its coverage", async () => {
+    const board = load("checkout-flow");
+    const plain = await renderBoard(board, { checkSourcesRoot: repoRoot });
+    const result = await renderBoard(board, {
+      checkSourcesRoot: repoRoot,
+      translations: [await translate(board, "ja", "訳"), await translate(board, "vi", "Dịch")],
+    });
+    // The source scene is the one drawn without translations.
+    expect(result.scene).toEqual(plain.scene);
+    expect(Object.keys(result.translations ?? {})).toEqual(["ja", "vi"]);
+    const ja = result.translations?.ja;
+    expect(ja?.coverage.missing).toBe(0);
+    expect(ja?.coverage.fresh).toBe(ja?.coverage.total);
+    const ids = new Set(plain.scene?.elements.map((e) => e.id));
+    for (const element of ja?.elements ?? []) expect(ids.has(element.id)).toBe(true);
+    const title = ja?.elements.find((e) => e.id === "title") as { text?: string } | undefined;
+    expect(title?.text).toContain("訳");
+    // Japanese draws the board's own words in Japanese; Vietnamese has none and keeps English.
+    const status = (lang: "ja" | "vi") =>
+      (
+        result.translations?.[lang]?.elements.find((e) => e.id === "title-status") as
+          | { text?: string }
+          | undefined
+      )?.text;
+    expect(status("ja")).toBe("作業ツリーでソースを検証済み");
+    expect(status("vi")).toBeUndefined();
+    expect(otherWarnings(result.warnings)).toEqual([]);
+  });
+
+  test("draws at most a board's limit of translations, and names the ones left out", async () => {
+    const board = load("checkout-flow");
+    const langs = ["zh", "vi", "pt", "ko", "ja", "it", "fr", "es", "en", "de"];
+    const result = await renderBoard(board, {
+      checkSourcesRoot: repoRoot,
+      translations: await Promise.all(langs.map((lang) => translate(board, lang, lang))),
+    });
+    expect(Object.keys(result.translations ?? {}).sort()).toEqual(
+      ["de", "en", "es", "fr", "it", "ja", "ko", "pt"].slice(0, LIMITS.translationsPerBoard),
+    );
+    expect(result.warnings).toContain(
+      `2 translation(s) not drawn, more than ${LIMITS.translationsPerBoard} per board: vi, zh`,
+    );
+  }, 60_000);
+
+  test("without translations the result has no translations field", async () => {
+    const result = await renderBoard(load("checkout-flow"), { checkSourcesRoot: repoRoot });
+    expect("translations" in result).toBe(false);
   });
 });

@@ -93,10 +93,18 @@ authoritative. groundboard itself never calls an LLM and needs no API key.
   endpoints and steps link to the tables they read and write.
 - Background jobs: each job with what starts it (cron, queue, event, manual) and its retries;
   what enqueues it and the tables it touches link to it.
+- Content language: a board says the language it is written in, and translations sit beside it,
+  one file per language, made by the translate skill through `groundboard translate` (groundboard
+  translates nothing itself). The viewer picks the language of the boards' text apart from the
+  interface language and draws a translation in the board's own layout; a text out of date or
+  not translated shows the source, marked, with the original one click away, and the note "a
+  translation to read by; the original text is what counts". Editing always shows the source.
+  Export and zips carry translations; `atlas check` warns about out-of-date ones.
 - Terminology: board, board IR, node, edge, ref, citation, grounding (code / spec / none),
   stale, screen atlas, overview, screen, flow, API (resource, endpoint, calls, guard, handler),
   sequence diagram (participant, message, fragment, operand, guard), table, column, job,
-  trigger, manual (edited by hand), layout overlay, draft.
+  trigger, manual (edited by hand), layout overlay, draft, content language, translation (current,
+  out of date, missing), glossary.
 
 ## Brand Commitments
 

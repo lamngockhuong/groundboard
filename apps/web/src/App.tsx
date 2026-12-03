@@ -25,6 +25,13 @@ import { SplitHandle } from "./components/SplitHandle.tsx";
 import { TabBar } from "./components/TabBar.tsx";
 import { TokenForm } from "./components/TokenForm.tsx";
 import { ZipDialog } from "./components/ZipDialog.tsx";
+import {
+  atlasIn,
+  type BoardTranslation,
+  resolveContentLang,
+  setContentLangPreference,
+  useContentLangPreference,
+} from "./content-lang.ts";
 import type { ZipSource } from "./download.ts";
 import { missingFlowSet } from "./flow-hints.ts";
 import { type Locale, setLocale, t, useLocale } from "./i18n.ts";
@@ -114,6 +121,8 @@ interface LoadedScene {
   references: ReferenceCount;
   /** Rendered in this browser from a draft kept there. */
   draft: boolean;
+  /** The board's translations, drawn as patches of `scene`, by language. */
+  translations?: Record<string, BoardTranslation>;
 }
 
 /** Where the board shown with no tab goes (no atlas): the page has one board at a time. */
@@ -306,6 +315,7 @@ export function App() {
       slug: string | null,
       check: BoardCheck = NO_CHECK,
       tabId: string = SOLO,
+      translations?: Record<string, BoardTranslation>,
     ) => {
       setCitations((previous) => without(previous, tabId));
       setNodes((previous) => without(previous, tabId));
@@ -323,6 +333,7 @@ export function App() {
           staleSourceIds: check.staleSourceIds,
           references: check.references,
           draft: check.draft === true,
+          ...(translations ? { translations } : {}),
           key,
         },
       }));
@@ -390,7 +401,15 @@ export function App() {
     setWarnings,
     askToken,
     showBoard: (board, tabId) =>
-      showScene(board.scene, board.fileName, board.title, board.slug, board.check, tabId),
+      showScene(
+        board.scene,
+        board.fileName,
+        board.title,
+        board.slug,
+        board.check,
+        tabId,
+        board.translations,
+      ),
     closeScene: (tabId) => closeScene(tabId),
     closeAtlasBoard: () => closeScene(),
     notify: setNotice,
@@ -411,6 +430,34 @@ export function App() {
 
   /** The focused pane's tab, whose board the keys, the palette and the source panel follow. */
   const focusedId = atlasEnabled ? tabs.activeId : SOLO;
+  // The language the boards' text is shown in, apart from the interface's: what the reader
+  // picked, else the interface language when some board is translated into it.
+  const contentLang = resolveContentLang(
+    useContentLangPreference(),
+    locale,
+    atlas?.languages ?? [],
+  );
+  /** The atlas with the titles and labels in that language, for every list that names boards. */
+  const shownAtlas = useMemo(() => atlasIn(atlas, contentLang), [atlas, contentLang]);
+  const boardTitleOf = (board: LoadedScene) =>
+    (board.slug !== null ? shownAtlas?.boards.find((b) => b.slug === board.slug) : undefined)
+      ?.title ?? board.title;
+  /** The language a board's title is shown in, when it is a translation. */
+  const titleLangOf = (board: LoadedScene) => {
+    const entry =
+      board.slug !== null ? shownAtlas?.boards.find((b) => b.slug === board.slug) : undefined;
+    return entry?.sourceTitle !== undefined ? contentLang : entry?.lang;
+  };
+  /** The language a board on screen is written in, when it says. */
+  const sourceLangOf = (board: LoadedScene | null) =>
+    board?.slug != null ? atlas?.boards.find((b) => b.slug === board.slug)?.lang : undefined;
+  const shownTabTitle = useCallback(
+    (tab: Parameters<typeof tabTitle>[0]): string =>
+      (tab.slug !== null
+        ? shownAtlas?.boards.find((b) => b.slug === tab.slug)?.title
+        : undefined) ?? tabTitle(tab),
+    [shownAtlas, tabTitle],
+  );
   const focusedIdRef = useRef(focusedId);
   focusedIdRef.current = focusedId;
   /** The focused pane's board; null while its tab waits for it, or on the home. */
@@ -534,13 +581,19 @@ export function App() {
                 continue;
               }
               const overlays = new Map(read.overlays.map((o) => [o.slug, o.overlay]));
+              const translations = new Map<string, Record<string, unknown>>();
+              for (const { slug, lang, translation } of read.translations) {
+                translations.set(slug, { ...translations.get(slug), [lang]: translation });
+              }
               for (const board of read.boards) {
                 const overlay = overlays.get(board.slug);
+                const translated = translations.get(board.slug);
                 put({
                   slug: board.slug,
                   input: { type: "board", board: board.board },
                   openedAt: Date.now(),
                   ...(overlay ? { overlay } : {}),
+                  ...(translated ? { translations: translated } : {}),
                 });
               }
               for (const scene of read.scenes) {
@@ -709,6 +762,7 @@ export function App() {
       }
       case "command":
         if (item.command.id === "openBeside") openBesideAndFocus();
+        else setContentLangPreference(item.command.lang);
         break;
     }
   };
@@ -744,7 +798,7 @@ export function App() {
   const contextOf = (board: LoadedScene | null): BoardContext | null => {
     const atlasBoard =
       atlas && board?.slug ? atlas.boards.find((b) => b.slug === board.slug) : undefined;
-    const steps = atlas && atlasBoard ? neighbours(atlas, atlasBoard.slug) : null;
+    const steps = shownAtlas && atlasBoard ? neighbours(shownAtlas, atlasBoard.slug) : null;
     return atlasBoard && board && steps
       ? {
           group: groupTitle(atlasBoard.kind),
@@ -1066,7 +1120,8 @@ export function App() {
         <Editor
           key={board.key}
           scene={board.scene}
-          title={board.title}
+          title={boardTitleOf(board)}
+          {...(titleLangOf(board) !== undefined ? { titleLang: titleLangOf(board) } : {})}
           context={contextOf(board)}
           sourcesOpen={prefs.sourcesOpen}
           onToggleSources={() => changePrefs(id, { sourcesOpen: !prefs.sourcesOpen })}
@@ -1092,6 +1147,11 @@ export function App() {
             ? { presentBlocked: t("split.presentElsewhere") }
             : {})}
           onPresentingChange={on.onPresentingChange}
+          {...(board.translations ? { translations: board.translations } : {})}
+          contentLang={contentLang}
+          languages={atlas?.languages ?? []}
+          {...(sourceLangOf(board) !== undefined ? { sourceLang: sourceLangOf(board) } : {})}
+          onContentLangChange={setContentLangPreference}
         />
       </Suspense>
     );
@@ -1102,7 +1162,9 @@ export function App() {
     loaded && focusedId !== null && sourcesOpen ? (
       <SourcePanel
         nodes={citations[focusedId] ?? []}
-        atlas={atlas}
+        atlas={shownAtlas}
+        {...(contentLang !== "source" ? { textLang: contentLang } : {})}
+        {...(sourceLangOf(loaded) !== undefined ? { sourceLang: sourceLangOf(loaded) } : {})}
         currentSlug={loaded.slug}
         staleSourceIds={loaded.staleSourceIds}
         missingFlows={missingFlows}
@@ -1123,7 +1185,8 @@ export function App() {
   const homeView = atlas ? (
     <>
       <AtlasHome
-        atlas={atlas}
+        atlas={shownAtlas ?? atlas}
+        contentLang={contentLang}
         {...(library
           ? {
               library: {
@@ -1201,7 +1264,7 @@ export function App() {
         {tabBarShown && !hidden ? (
           <TabBar
             {...bar}
-            title={tabTitle}
+            title={shownTabTitle}
             onSelect={selectTab}
             onClose={closeTab}
             onPin={pinTab}
@@ -1283,7 +1346,7 @@ export function App() {
 
   const palette = paletteOpen ? (
     <CommandPalette
-      atlas={atlas}
+      atlas={shownAtlas}
       nodes={loaded && focusedId !== null ? (nodes[focusedId] ?? []) : []}
       onPick={pick}
       onClose={() => setPaletteOpen(false)}
@@ -1292,6 +1355,8 @@ export function App() {
         boardCount: tabsShown ? (atlas?.boards.length ?? 0) : 0,
         boardOnScreen: loaded?.slug != null,
         twoPanes: !narrowSplit,
+        languages: atlas?.languages ?? [],
+        contentLang,
       })}
     />
   ) : null;
@@ -1311,7 +1376,7 @@ export function App() {
 
   if (atlas) {
     const sidebarProps = {
-      atlas,
+      atlas: shownAtlas ?? atlas,
       currentSlug: loaded?.slug ?? null,
       atHome: !loaded && route.view === "home",
       appearance,
@@ -1388,7 +1453,7 @@ export function App() {
                 <TabBar
                   history={boardHistory}
                   tabs={narrowView(tabs)}
-                  title={tabTitle}
+                  title={shownTabTitle}
                   onSelect={selectTab}
                   onClose={closeTab}
                   onPin={pinTab}

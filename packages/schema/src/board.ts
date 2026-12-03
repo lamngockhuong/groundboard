@@ -114,6 +114,16 @@ export const DIRECTIONS = ["row", "column"] as const;
 export const BOARD_DIRECTIONS = ["right", "down"] as const;
 export type BoardDirection = (typeof BOARD_DIRECTIONS)[number];
 
+/**
+ * A language code: two or three lowercase letters, optionally a region (`vi`, `ja`, `en`,
+ * `pt-BR`). Names the language a board's own text is written in, and the language of a
+ * translation file beside it.
+ */
+export const LANG_CODE = /^[a-z]{2,3}(?:-[A-Z]{2})?$/;
+export const LANG_CODE_MESSAGE =
+  "a language code is two or three lowercase letters, optionally followed by a region such as `-BR`";
+export const langCode = z.string().regex(LANG_CODE, LANG_CODE_MESSAGE);
+
 export type ElementRole = (typeof ELEMENT_ROLES)[number];
 export type LayoutOrigin = (typeof LAYOUT_ORIGINS)[number];
 
@@ -549,6 +559,12 @@ export const BoardShape = z.object({
   schemaVersion: z.literal(SCHEMA_VERSION),
   title: shortText.min(1),
   question: shortText.min(1),
+  /**
+   * The language the board's own text (title, labels, details) is written in, such as `vi`.
+   * Names in the code mixed into that text do not change it. Translations sit beside the board
+   * in `<slug>.<lang>.json`.
+   */
+  lang: langCode.optional(),
   repo: RepoSchema.optional(),
   generatedAt: z.iso.datetime({ offset: true }).optional(),
   /** Groups the board with others in the viewer's sidebar; unique, at most 10. */

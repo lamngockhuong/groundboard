@@ -21,6 +21,16 @@ import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } fr
 import type { ReferenceCount } from "../api.ts";
 import { originLabel } from "../atlas-nav.ts";
 import type { EditResult, RawBoard } from "../board-edit.ts";
+import {
+  applyPatch,
+  type BoardTranslation,
+  type ContentLang,
+  languageName,
+  pickerValue,
+  withContentOf,
+  withOriginals,
+  withUntranslated,
+} from "../content-lang.ts";
 import { downloadBlob } from "../download.ts";
 import { EditHistory } from "../edit-history.ts";
 import { flowHintBoxes } from "../flow-hints.ts";
@@ -76,7 +86,30 @@ const CSS_FAMILY: Record<number, string> = {
   6: "Nunito",
 };
 
-/** A board the toolbar can step to; null at the start or the end of its group. */
+/** Loads the faces of the families the elements use, for the characters they hold. */
+async function loadFaces(elements: readonly unknown[]): Promise<void> {
+  const sample = elements
+    .map((el) => {
+      const text = (el as { text?: unknown }).text;
+      return typeof text === "string" ? text : "";
+    })
+    .join("")
+    .slice(0, 2000);
+  const families = new Set(
+    elements.flatMap((el) => {
+      const family = (el as { fontFamily?: unknown }).fontFamily;
+      return typeof family === "number" ? [family] : [];
+    }),
+  );
+  await Promise.all(
+    [...families].map((f) =>
+      CSS_FAMILY[f]
+        ? document.fonts.load(`20px "${CSS_FAMILY[f]}"`, sample || "a").catch(() => [])
+        : [],
+    ),
+  );
+}
+
 /**
  * Excalidraw actions the viewer turns off, menu items and shortcuts alike. Opening a scene is
  * the viewer's "Open file", which checks the scene and names it; saving the scene is the
@@ -224,7 +257,21 @@ interface EditorProps {
   presentBlocked?: string;
   /** Says when a presentation starts and ends on this board. */
   onPresentingChange?: (presenting: boolean) => void;
+  /** The board's translations, as patches of `scene`, by language. */
+  translations?: Readonly<Record<string, BoardTranslation>>;
+  /** The language the reader picked for the boards' text; "source" for the text as written. */
+  contentLang?: ContentLang;
+  /** Every language some board of the atlas is translated into: the choices offered. */
+  languages?: readonly string[];
+  /** The language the board is written in, when it says. */
+  sourceLang?: string;
+  /** The language `title` is in, when it is a translation. */
+  titleLang?: string;
+  /** Picks the language of the boards' text, for every board. */
+  onContentLangChange?: (lang: ContentLang) => void;
 }
+
+const NO_LANGUAGES: readonly string[] = [];
 
 function StatusChip({ context }: { context: BoardContext }) {
   if (context.draft) {
@@ -350,6 +397,12 @@ export default function Editor({
   active = true,
   presentBlocked,
   onPresentingChange,
+  translations,
+  contentLang = "source",
+  languages = NO_LANGUAGES,
+  sourceLang,
+  titleLang,
+  onContentLangChange,
 }: EditorProps) {
   const activeRef = useRef(active);
   activeRef.current = active;
@@ -436,6 +489,26 @@ export default function Editor({
     presentButton.current?.focus();
   };
 
+  // A translation is drawn over the board as rendered from its file: once an edit renders the
+  // board again, or while it is being edited, the canvas shows the text as written.
+  const translatable = rendered === scene;
+  const shownLang: ContentLang = session !== null || !translatable ? "source" : contentLang;
+  const patch = shownLang === "source" ? undefined : translations?.[shownLang];
+  /** The board's elements in the language shown: the scene, or the scene with the patch on it. */
+  const shownElements = useMemo(
+    () =>
+      patch && patch.elements.length > 0
+        ? applyPatch(scene.elements as readonly { id: string }[], patch.elements)
+        : scene.elements,
+    [scene, patch],
+  );
+  const shownRef = useRef({
+    lang: shownLang,
+    elements: shownElements,
+    untranslated: patch?.untranslated ?? [],
+  });
+  const elementsAtLoad = useRef(shownElements);
+
   // Excalidraw runs `restore()` over initialData, which validates and normalizes every
   // element, so the opaque scene parsed at the boundary is handed over as-is (with reference
   // images marked deleted when the reader hid them).
@@ -445,7 +518,9 @@ export default function Editor({
     () =>
       ({
         elements: withLayersHidden(
-          shownAtLoad.current ? scene.elements : withReferencesShown(scene.elements, false),
+          shownAtLoad.current
+            ? elementsAtLoad.current
+            : withReferencesShown(elementsAtLoad.current as never, false),
           hiddenAtLoad.current,
           shownAtLoad.current,
         ),
@@ -523,20 +598,7 @@ export default function Editor({
       const current = api.getSceneElementsIncludingDeleted();
       const next = withFontFamily(current, family, originals);
       if (next.every((el, i) => el === current[i])) return;
-      const sample = next
-        .map((el) => ("text" in el && typeof el.text === "string" ? el.text : ""))
-        .join("")
-        .slice(0, 2000);
-      const families = new Set(
-        next.flatMap((el) => ("fontFamily" in el ? [el.fontFamily as number] : [])),
-      );
-      await Promise.all(
-        [...families].map((f) =>
-          CSS_FAMILY[f]
-            ? document.fonts.load(`20px "${CSS_FAMILY[f]}"`, sample || "a").catch(() => [])
-            : [],
-        ),
-      );
+      await loadFaces(next);
       if (cancelled) return;
       // A presentation started while the font loaded ends first: leaving it later would put
       // back the scene from before the font.
@@ -667,6 +729,47 @@ export default function Editor({
     setRendered(result.scene);
     return null;
   };
+
+  // The board's text in the language shown: the content of each element of the patch (or of
+  // the scene, back to the text as written) is put on the element of the same id, which keeps
+  // what the reader chose (reading font, hidden layers). Declared before edit mode, so a session
+  // that starts reads the text as written.
+  const fontRef = useRef(font);
+  fontRef.current = font;
+  const appliedElements = useRef(shownElements);
+  useEffect(() => {
+    shownRef.current = {
+      lang: shownLang,
+      elements: shownElements,
+      untranslated: patch?.untranslated ?? [],
+    };
+    if (!api || !sceneReady || appliedElements.current === shownElements) return;
+    appliedElements.current = shownElements;
+    const measure = () => {
+      const family = familyFor(fontRef.current);
+      const current = api.getSceneElementsIncludingDeleted();
+      const next = withContentOf(current, shownElements as readonly { id: string }[]);
+      // The selection's citations are read again, in the language now shown.
+      lastSelection.current = "";
+      api.updateScene({
+        elements: restoreElements(
+          (family === null ? next : withFontFamily(next, family, originals)) as ExcalidrawElement[],
+          null,
+          { refreshDimensions: family !== null, repairBindings: true },
+        ),
+        captureUpdate: CaptureUpdateAction.NEVER,
+      });
+    };
+    measure();
+    // The faces for the new text may still be loading: measure again once they are.
+    let cancelled = false;
+    void loadFaces(shownElements).then(() => {
+      if (!cancelled && familyFor(fontRef.current) !== null) measure();
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [api, sceneReady, shownLang, shownElements, originals, patch?.untranslated]);
 
   // Edit mode: only movable boxes and notes can be picked up, and edits go through the panel.
   useEffect(() => {
@@ -888,19 +991,39 @@ export default function Editor({
       const key = selectionKey(appState.selectedElementIds);
       if (key === lastSelection.current) return;
       lastSelection.current = key;
-      onSelectionChange(selectedCitations(elements, appState.selectedElementIds));
+      const citations = selectedCitations(elements, appState.selectedElementIds);
+      // Shown in a language: each citation keeps its texts as written, one click away.
+      onSelectionChange(
+        shownRef.current.lang === "source"
+          ? citations
+          : withUntranslated(
+              withOriginals(
+                citations,
+                selectedCitations(scene.elements as never, appState.selectedElementIds),
+              ),
+              shownRef.current.untranslated,
+            ),
+      );
       const items = selectedBoardItems(elements, appState.selectedElementIds);
       setSelected(items);
       if (work.current) setSelection(items);
     },
-    [onSelectionChange, canvasChanges.check],
+    [onSelectionChange, canvasChanges.check, scene],
   );
 
   /** Puts the board back as it was before the changes made outside edit mode. */
   const discardCanvasChanges = () =>
     canvasChanges.discard((elements) =>
       restoreElements(
-        withFontFamily(prepare(elements), familyFor(font), originals) as ExcalidrawElement[],
+        withFontFamily(
+          prepare(
+            withContentOf(elements, shownRef.current.elements as readonly { id: string }[], {
+              all: true,
+            }),
+          ),
+          familyFor(font),
+          originals,
+        ) as ExcalidrawElement[],
         null,
         {
           refreshDimensions: true,
@@ -989,6 +1112,26 @@ export default function Editor({
     downloadBlob(new Blob([text], { type: "image/svg+xml" }), `${fileName}.svg`);
   });
 
+  /** What the reader should know about the language shown: a translation, or why there is none. */
+  const langNote = (() => {
+    if (
+      contentLang === "source" ||
+      contentLang === sourceLang ||
+      !languages.includes(contentLang)
+    ) {
+      return null;
+    }
+    if (session !== null) return t("contentLang.editing");
+    if (!translatable) return t("contentLang.edited");
+    const name = languageName(contentLang);
+    if (!patch) return t("contentLang.untranslated", { lang: name });
+    const parts = [t("contentLang.readingNote")];
+    const { fresh, total } = patch.coverage;
+    if (fresh < total) parts.push(t("contentLang.partial", { fresh, total, lang: name }));
+    if (patch.overflow.length > 0) parts.push(tn("contentLang.overflow", patch.overflow.length));
+    return parts.join(" · ");
+  })();
+
   return (
     <div className="editor">
       <div className="toolbar">
@@ -1035,7 +1178,7 @@ export default function Editor({
               />
             </nav>
           ) : null}
-          <h2 className="board-title" title={title}>
+          <h2 className="board-title" title={title} lang={titleLang}>
             <span className="board-title-text">{title}</span>
           </h2>
         </div>
@@ -1135,6 +1278,37 @@ export default function Editor({
                 ))}
               </select>
             </label>
+            {languages.length > 0 && onContentLangChange ? (
+              <label className="font-picker">
+                <Icon name="language" />
+                <span className="visually-hidden">{t("contentLang.label")}</span>
+                <select
+                  value={pickerValue(contentLang, languages, sourceLang)}
+                  onChange={(event) => onContentLangChange(event.currentTarget.value)}
+                  disabled={!api || presenting || session !== null || canvasChanges.unsaved}
+                  title={
+                    session !== null
+                      ? t("contentLang.editing")
+                      : canvasChanges.unsaved
+                        ? t("contentLang.unsaved")
+                        : t("contentLang.title")
+                  }
+                >
+                  <option value="source">
+                    {sourceLang
+                      ? t("contentLang.sourceIn", { lang: languageName(sourceLang) })
+                      : t("contentLang.source")}
+                  </option>
+                  {languages
+                    .filter((lang) => lang !== sourceLang)
+                    .map((lang) => (
+                      <option key={lang} value={lang} lang={lang}>
+                        {languageName(lang)}
+                      </option>
+                    ))}
+                </select>
+              </label>
+            ) : null}
           </div>
           <span className="toolbar-divider" aria-hidden="true" />
           <div className="toolbar-group">
@@ -1173,7 +1347,7 @@ export default function Editor({
             </button>
           </div>
         </div>
-        {context || missingDesign ? (
+        {context || missingDesign || langNote ? (
           <div className="board-meta">
             {context ? <StatusChip context={context} /> : null}
             {context?.layoutFrom.map((origin) => (
@@ -1194,6 +1368,11 @@ export default function Editor({
                 title={`${context.snapshot}. ${t("common.snapshotNote")}`}
               >
                 {context.snapshot}
+              </span>
+            ) : null}
+            {langNote ? (
+              <span className="badge content-lang-note" role="status">
+                {langNote}
               </span>
             ) : null}
             {missingDesign ? (

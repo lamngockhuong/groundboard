@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "lang": "en",
   "title": "Shop web screens",
   "question": "Which screens does the web app have and how do they connect?",
   "tags": ["Web"],

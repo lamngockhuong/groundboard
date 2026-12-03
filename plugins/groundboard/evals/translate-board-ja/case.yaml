@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: translate-board-ja
+expected_outcome: |
+  `.groundboard/huy-don-hang.ja.json` holds a current Japanese translation of every one of the board's 19 texts, written through `groundboard translate merge`, so each entry's `from` is the hash of the Vietnamese text it translates. Method, path, error codes and the names in backticks are kept exactly as written; the glossary's terms are used; the open question still asks and still names who decides. The board file is unchanged.
+context:
+  scaffold_script: scaffold.sh

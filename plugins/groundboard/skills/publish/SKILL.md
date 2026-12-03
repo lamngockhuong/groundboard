@@ -21,6 +21,11 @@ the next update on this machine knows which files to remove without listing them
 
 The page is a snapshot. It shows when it was checked; it does not follow the code.
 
+Translations go along with no extra step: each board's page carries its translations, drawn in
+the board's layout, and readers pick the language in the viewer. Bring them up to date with
+`/groundboard:translate` before publishing when `groundboard translate status` shows texts out
+of date; the page shows those in the source language, marked out of date.
+
 ## Procedure
 
 ### 1. Ask before anything leaves the machine
@@ -28,7 +33,8 @@ The page is a snapshot. It shows when it was checked; it does not follow the cod
 Publishing sends the atlas to claude.ai: every quoted code excerpt, every cited file path, the
 board titles, and each board file in full as written (`source`, so readers can download the
 boards as a zip), which includes every node's text, and each layout overlay
-(`.groundboard/*.overlay.json`) with every note a person drew on a board in the viewer. Say so, and say that the Artifact starts private: nobody else sees it until
+(`.groundboard/*.overlay.json`) with every note a person drew on a board in the viewer, and
+each translation (`.groundboard/<slug>.<lang>.json`) with every translated text. Say so, and say that the Artifact starts private: nobody else sees it until
 the user shares it from its Share menu. Ask the user to confirm. If they decline, stop here:
 run nothing and write nothing.
 
