@@ -229,6 +229,7 @@ npx groundboard validate board.json --check-sources .   # exit 3 on any issue
 npx groundboard validate .groundboard/*.board.json      # several boards, one start
 npx groundboard schema                                  # the board JSON Schema
 npx groundboard png board.json                          # writes board.png (needs @groundboard/png)
+npx groundboard translate status --lang ja             # how much of the atlas is in Japanese
 ```
 
 `--check-sources <root>` resolves every cited path under `<root>` (no `..` or symlink escape,
@@ -414,6 +415,48 @@ by its /64) to 60 requests a minute and one layout at a time, and lays boards ou
 | `GROUNDBOARD_ALLOWED_HOSTS` | Comma-separated hostnames accepted in `Host` and browser `Origin` headers.                   |
 | `GROUNDBOARD_TOKEN`         | Require `Authorization: Bearer <token>` on `/api/*` and `/mcp`; the viewer asks for it once. |
 
+## Translate the atlas
+
+An atlas is written in one language; readers of another language can read it translated. Each
+board says its language (`"lang": "vi"`), and a translation is a file beside it,
+`.groundboard/<slug>.<lang>.json`, which you commit with the boards. The board stays what counts:
+a translation is for reading, and groundboard never translates anything itself.
+
+From Claude Code:
+
+```text
+/groundboard:translate ja
+```
+
+The skill builds a glossary of the atlas's terms in `.groundboard/glossary.ja.md` and stops for
+you to review it, then translates each board through `groundboard translate`, leaving method
+names, paths, refs and other names from the code as they are. Run it again after the boards
+change: it translates only the texts that changed.
+
+The viewer then has a content-language picker beside the reading font, apart from the interface
+language in the settings: the boards' text as written, or any language the atlas is translated
+into. A translation is drawn in the board's own layout, so switching keeps every box in place. A
+text whose source changed since it was translated, or that has no translation, shows the source,
+and the source panel marks it "out of date" or "not translated" and keeps the original text one
+click away. Editing a board always shows the original text. `export` and the zip download carry
+the translations along.
+
+`groundboard translate` is what the skill runs; you can run it yourself:
+
+```sh
+npx groundboard translate set-lang vi              # add "lang": "vi" to every board that has none
+npx groundboard translate status --lang ja         # current, out of date and missing, per board
+npx groundboard translate pending web--cart --lang ja   # the texts to translate, as JSON, with hashes
+npx groundboard translate merge --lang ja file.json     # write translations back
+```
+
+`merge` takes `{"slug": "...", "entries": [{"key", "from", "text"}]}`, with each `from` copied from
+`pending`: the hash of the text the translation was made from. It refuses an entry whose hash no
+longer matches the board, an empty or too long text, and text that looks like real data, and
+exits 3 when it refused any. `atlas check` warns about translations that are out of date, keys
+the board no longer has, and a board with translations that does not say its language. A text
+longer than its source can run past its box: `translate status` counts those.
+
 ## Share the atlas
 
 People who do not read code can read the atlas without cloning the repository or running
@@ -450,7 +493,8 @@ at which commit, and whether the working tree had uncommitted changes (changes i
 directory, or a `.groundboard` symlink, are not counted: the boards are not their own sources). Stale and invalid
 boards are exported as they are and shown as such; the command warns about them and still
 exits 0. A board larger than 15 MB with its Figma images is exported without them. Each
-board's JSON also carries its board file and layout overlay as written (`source`, `overlay`), so
+board's JSON also carries its board file, layout overlay and translations as written (`source`,
+`overlay`, `translationFiles`), and each translation drawn, so
 a reader can download the
 boards as a zip from the exported page; the number of files does not change. Opening a local
 board file needs the server, so the exported viewer has no "Open file" button.
