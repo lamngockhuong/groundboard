@@ -120,6 +120,21 @@ describe("relabelLayout in Japanese", () => {
     expect(captions).toContain("システム");
   });
 
+  it("does not count a Japanese participant caption that fits its box against the label", async () => {
+    const handler = load("place-order-handler");
+    const translated = structuredClone(handler);
+    for (const node of translated.nodes) if (node.kind === "participant") node.label = "DB";
+    const { laidOut, overflow } = relabelLayout({
+      laidOut: await layoutBoard(handler),
+      source: handler,
+      translated,
+      words: BOARD_WORDS.ja,
+    });
+    const db = laidOut.nodes.find((n) => n.caption?.text === "データベース");
+    expect(db?.caption?.width).toBeGreaterThan(0);
+    expect(overflow).toEqual([]);
+  });
+
   it("lists a long translation that does not fit its wireframe box", async () => {
     const board = load("web--checkout");
     const laidOut = await layoutBoard(board);

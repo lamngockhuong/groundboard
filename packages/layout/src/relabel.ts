@@ -36,7 +36,7 @@ import { elementText, WIRE_CONTAINER_PADDING, wireTextRoom } from "./wireframe.t
 export interface TextOverflow {
   /** The node, edge, group, fragment, operand or screen the text belongs to. */
   id: string;
-  /** Which text of it: `label`, `guard`, `tag`, `caption`, `line`. */
+  /** Which text of it: `label`, `guard`, `tag`, `caption`, `line`, or a participant's `category`. */
   part: string;
   needed: TextSize;
   room: TextSize;
@@ -268,11 +268,20 @@ export function relabelLayout(input: RelabelInput): {
     }
     if (out !== node) {
       const top = (node.textY ?? node.y) - node.y;
-      const needed = {
-        width: Math.max(out.textWidth, out.caption?.width ?? 0),
-        height: out.textHeight + (out.caption ? PARTICIPANT_CAPTION_GAP + out.caption.height : 0),
-      };
-      spill(node.id, "label", needed, { width: room, height: node.height - 2 * top });
+      const height =
+        out.textHeight + (out.caption ? PARTICIPANT_CAPTION_GAP + out.caption.height : 0);
+      const roomHeight = node.height - 2 * top;
+      spill(
+        node.id,
+        "label",
+        { width: out.textWidth, height },
+        { width: room, height: roomHeight },
+      );
+      // The caption is a fixed word of the board's dictionary, not text of the translation: it
+      // is small and may use the box's padding, so only one wider than the box itself spills.
+      if (out.caption !== undefined) {
+        spill(node.id, "category", out.caption, { width: node.width, height: out.caption.height });
+      }
     }
     return out;
   }
