@@ -60,8 +60,10 @@ export async function buildAtlasZip(
     }
     errors.push(...translated.warnings);
     if (!options.scenes) continue;
+    // The translation files are packed as written above; the scene is the source's alone.
     const rendered = await renderAtlasBoard(realDir, root, slug, {
       references: false,
+      translations: false,
       ...(options.render ? { render: options.render } : {}),
     });
     if (rendered.status === 200) {
