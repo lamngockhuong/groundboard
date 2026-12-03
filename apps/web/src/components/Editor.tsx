@@ -1003,7 +1003,11 @@ export default function Editor({
     canvasChanges.discard((elements) =>
       restoreElements(
         withFontFamily(
-          prepare(withContentOf(elements, shownRef.current.elements as readonly { id: string }[])),
+          prepare(
+            withContentOf(elements, shownRef.current.elements as readonly { id: string }[], {
+              all: true,
+            }),
+          ),
           familyFor(font),
           originals,
         ) as ExcalidrawElement[],
@@ -1268,8 +1272,14 @@ export default function Editor({
                 <select
                   value={languages.includes(contentLang) ? contentLang : "source"}
                   onChange={(event) => onContentLangChange(event.currentTarget.value)}
-                  disabled={!api || presenting || session !== null}
-                  title={session !== null ? t("contentLang.editing") : t("contentLang.title")}
+                  disabled={!api || presenting || session !== null || canvasChanges.unsaved}
+                  title={
+                    session !== null
+                      ? t("contentLang.editing")
+                      : canvasChanges.unsaved
+                        ? t("contentLang.unsaved")
+                        : t("contentLang.title")
+                  }
                 >
                   <option value="source">
                     {sourceLang

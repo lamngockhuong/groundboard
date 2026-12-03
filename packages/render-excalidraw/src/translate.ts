@@ -150,7 +150,11 @@ function pinReferenceTag(element: ExcalidrawElement, source: ExcalidrawElement):
 }
 
 /** Ids whose geometry follows their text: the title block, the legend, a link's underline, a label's backdrop. */
-const TEXT_SIZED = /^(?:title|legend)|\/underline$|\/backdrop$/;
+/**
+ * Elements a translation may place or size anew besides text: the title and legend, sized to
+ * their words, and a link's underline or a text's backdrop, which follow the text.
+ */
+export const TEXT_SIZED = /^(?:title|legend)|\/underline$|\/backdrop$/;
 const GEOMETRY = ["x", "y", "width", "height", "angle", "points"] as const;
 
 function checkSameShape(source: ExcalidrawElement, translated: ExcalidrawElement): void {

@@ -426,6 +426,7 @@ export const vi: Messages = {
   "contentLang.overflow_one": "{count} câu dịch tràn khỏi khung",
   "contentLang.overflow_other": "{count} câu dịch tràn khỏi khung",
   "contentLang.editing": "Khi sửa, board hiện câu gốc",
+  "contentLang.unsaved": "Lưu hoặc bỏ thay đổi trên canvas để đổi ngôn ngữ",
   "contentLang.edited": "Board hiện câu gốc cho tới khi mở lại",
   "sources.original": "Câu gốc",
   "sources.translationStale": "Bản dịch đã cũ",

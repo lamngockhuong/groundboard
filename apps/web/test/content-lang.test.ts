@@ -135,6 +135,25 @@ describe("applyPatch and withContentOf", () => {
     expect(next[1]).toBe(canvas[1]);
     expect(withContentOf(canvas, canvas)).toBe(canvas);
   });
+
+  it("leaves a box the reader moved where it is, unless asked to put everything back", () => {
+    const moved = [
+      { id: "box", type: "rectangle", x: 300, y: 40, customData: { label: "Pay" }, version: 2 },
+      { id: "box/underline", type: "line", x: 300, width: 20, version: 1 },
+      { id: "frame", type: "frame", x: 0, name: "Checkout", version: 1 },
+    ];
+    const target = [
+      { id: "box", type: "rectangle", x: 10, y: 10, customData: { label: "支払う" }, version: 1 },
+      { id: "box/underline", type: "line", x: 10, width: 36, version: 1 },
+      { id: "frame", type: "frame", x: 0, name: "購入手続き", version: 1 },
+    ];
+    const content = withContentOf(moved, target);
+    expect(content[0]).toMatchObject({ x: 300, y: 40, customData: { label: "支払う" } });
+    // What follows text is placed with the text, as the render draws it.
+    expect(content[1]).toMatchObject({ x: 10, width: 36 });
+    expect(content[2]).toMatchObject({ name: "購入手続き" });
+    expect(withContentOf(moved, target, { all: true })[0]).toMatchObject({ x: 10, y: 10 });
+  });
 });
 
 describe("translationStates", () => {

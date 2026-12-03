@@ -428,6 +428,7 @@ export const ja: Messages = {
   "contentLang.overflow_one": "翻訳 {count} 件が枠からはみ出しています",
   "contentLang.overflow_other": "翻訳 {count} 件が枠からはみ出しています",
   "contentLang.editing": "編集中は原文を表示します",
+  "contentLang.unsaved": "言語を切り替えるには、キャンバスの変更を保存するか破棄してください",
   "contentLang.edited": "ボードを開き直すまで原文を表示します",
   "sources.original": "原文",
   "sources.translationStale": "翻訳が古い",

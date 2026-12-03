@@ -441,6 +441,7 @@ export const en = {
   "contentLang.overflow_one": "{count} translated text runs past its box",
   "contentLang.overflow_other": "{count} translated texts run past their boxes",
   "contentLang.editing": "Editing shows the original text",
+  "contentLang.unsaved": "Save or discard the changes on the canvas to change the language",
   "contentLang.edited": "Shown in the original text until the board is opened again",
   "sources.original": "Original text",
   "sources.translationStale": "Translation out of date",

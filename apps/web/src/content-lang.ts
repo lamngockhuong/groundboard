@@ -1,3 +1,4 @@
+import { TEXT_SIZED } from "@groundboard/render-excalidraw";
 import { useSyncExternalStore } from "react";
 import type { AtlasBoard, AtlasIndex } from "./api.ts";
 import { LOCALES, type Locale } from "./i18n.ts";
@@ -258,15 +259,21 @@ const KEPT = new Set([
   "seed",
 ]);
 
+/** What a language changes on an element that is not text: its custom data and a frame's name. */
+const CONTENT_KEYS = new Set(["customData", "name"]);
+
 /**
  * The canvas elements with the content of `target` (the source scene, or it patched into a
- * language) copied onto each element of the same id: text, size and place of text, custom data,
- * frame names. Each element changed gets a new version, so Excalidraw draws it again; the same
- * array when nothing changed.
+ * language) copied onto each element of the same id: text, and the size and place of text and of
+ * what follows text (`TEXT_SIZED`), custom data, frame names. A box the reader moved stays where
+ * it is. With `all`, every key is copied, geometry included: discarding changes puts the scene
+ * back as it was drawn. Each element changed gets a new version, so Excalidraw draws it again;
+ * the same array when nothing changed.
  */
 export function withContentOf<T extends { id: string }>(
   current: readonly T[],
   target: readonly { id: string }[],
+  options: { all?: boolean } = {},
 ): readonly T[] {
   const byId = new Map(target.map((e) => [e.id, e as Record<string, unknown>]));
   let changed = false;
@@ -274,9 +281,11 @@ export function withContentOf<T extends { id: string }>(
     const source = byId.get(element.id);
     if (source === undefined) return element;
     const was = element as unknown as Record<string, unknown>;
+    const whole = options.all === true || was.type === "text" || TEXT_SIZED.test(element.id);
     let next: Record<string, unknown> | null = null;
     for (const [key, value] of Object.entries(source)) {
-      if (KEPT.has(key) || JSON.stringify(was[key]) === JSON.stringify(value)) continue;
+      if (KEPT.has(key) || (!whole && !CONTENT_KEYS.has(key))) continue;
+      if (JSON.stringify(was[key]) === JSON.stringify(value)) continue;
       next ??= { ...was };
       next[key] = value;
     }
