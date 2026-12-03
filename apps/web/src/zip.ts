@@ -1,4 +1,5 @@
 import {
+  LIMITS,
   type Overlay,
   parseBoard,
   parseOverlay,
@@ -411,6 +412,15 @@ export function readBoardZip(bytes: Uint8Array): ZipRead {
     }
     if (translationKeys.has(`${slug}.${lang}`)) {
       skipped.push({ name, reason: "duplicate" });
+      continue;
+    }
+    // The server reads a translation file up to this size; one larger is not read here either.
+    if (data.length > LIMITS.translationBytes) {
+      rejected.push({
+        name,
+        reason: "invalid-translation",
+        detail: `the file is larger than ${LIMITS.translationBytes} bytes`,
+      });
       continue;
     }
     let json: unknown;
