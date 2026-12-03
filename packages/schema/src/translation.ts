@@ -100,6 +100,9 @@ export interface TranslatableText {
   max: number;
 }
 
+/** The one id a translation file cannot key a text by. */
+const UNKEYABLE = "__proto__";
+
 const keyOf = (slot: TextSlot): string => {
   switch (slot.section) {
     case "board":
@@ -121,6 +124,14 @@ export function translatableTexts(board: Board): TranslatableText[] {
   const out: TranslatableText[] = [];
   const add = (slot: TextSlot, text: string | undefined, max: number) => {
     if (text === undefined || text === "") return;
+    // A translation file keys texts by id, and `__proto__` is no key a JSON object keeps once
+    // parsed: the text of an item with that id stays in its source, not counted as missing.
+    if (
+      ("id" in slot && slot.id === UNKEYABLE) ||
+      ("column" in slot && slot.column === UNKEYABLE)
+    ) {
+      return;
+    }
     out.push({ key: keyOf(slot), text, slot, max });
   };
   add({ section: "board", field: "title" }, board.title, LIMITS.shortText);

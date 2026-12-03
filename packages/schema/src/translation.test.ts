@@ -114,6 +114,24 @@ describe("translatableTexts", () => {
     ]);
   });
 
+  it("leaves out the texts of an item a translation file cannot key, so none stays missing", async () => {
+    const parsed = parseBoard(
+      JSON.parse(JSON.stringify(flowBoard()).replaceAll('"verify"', '"__proto__"')),
+    );
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.error));
+    const texts = translatableTexts(parsed.value);
+    expect(texts.some((t) => t.key.includes("__proto__"))).toBe(false);
+    const entries = new Map<string, { text: string; from: string }>();
+    for (const t of texts)
+      entries.set(t.key, { text: `訳 ${t.text}`, from: await sourceHash(t.text) });
+    const written = JSON.parse(JSON.stringify(buildTranslation(parsed.value, "ja", entries)));
+    const read = parseTranslation(written);
+    if (!read.ok) throw new Error(JSON.stringify(read.error));
+    const { coverage } = await resolveTranslation(parsed.value, read.value);
+    expect(coverage.missing).toBe(0);
+    expect(coverage.fresh).toBe(coverage.total);
+  });
+
   it("lists participants, messages, fragment labels and operand guards of a sequence", () => {
     const raw = sequenceBoard();
     (raw.fragments[0] as Record<string, unknown>).label = "payment";
