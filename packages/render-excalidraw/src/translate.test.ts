@@ -123,7 +123,7 @@ describe.each(FIXTURES)("renderTranslation(%s)", (slug) => {
         expect((el as TextElement).text, el.id).toBe((before.get(el.id) as TextElement).text);
       }
     }
-    const nodes = board.nodes.filter((n) => n.kind !== "ref").map((n) => `node:${n.id}`);
+    const nodes = board.nodes.map((n) => `node:${n.id}`);
     expect(untranslated).toEqual(expect.arrayContaining(nodes));
     // In the source's own words, an empty translation changes nothing at all.
     expect(renderTranslation({ ...input, words: BOARD_WORDS.en }).elements).toEqual([]);
