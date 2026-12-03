@@ -64,6 +64,7 @@ export async function buildAtlasZip(
     const rendered = await renderAtlasBoard(realDir, root, slug, {
       references: false,
       translations: false,
+      translationLangs: translations.get(slug) ?? [],
       ...(options.render ? { render: options.render } : {}),
     });
     if (rendered.status === 200) {

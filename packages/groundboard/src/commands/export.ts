@@ -18,6 +18,7 @@ import { type AtlasBoardOptions, renderAtlasBoard } from "../atlas-board.ts";
 import { isInside } from "../fs-confined.ts";
 import { OUTPUT_DIR } from "../mcp/file-access.ts";
 import { publicAtlas } from "../server/app.ts";
+import { listTranslationFiles } from "../translation-file.ts";
 import { VERSION } from "../version.ts";
 import { resolveAtlasPaths } from "./atlas.ts";
 import { CliError, type CliIO, EXIT } from "./io.ts";
@@ -397,9 +398,15 @@ export async function exportAtlas(
 
   const boards = new Map<string, string>();
   const withoutReferences: string[] = [];
+  // Listed once: each board then reads only its own translation files.
+  const translationLangs = await listTranslationFiles(options.dir);
   for (const { slug } of atlas.boards) {
     const render = (references: AtlasBoardOptions["references"], translations = true) =>
-      renderAtlasBoard(options.dir, options.root, slug, { references, translations });
+      renderAtlasBoard(options.dir, options.root, slug, {
+        references,
+        translations,
+        translationLangs: translationLangs.get(slug) ?? [],
+      });
     let response = await render(withReferences ? (options.referenceLimits ?? true) : false);
     if (response.status === 404) {
       warn(`warning: ${slug}.board.json disappeared while exporting; skipped\n`);

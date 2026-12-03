@@ -21,6 +21,11 @@ export interface AtlasBoardOptions {
    * the patches out, though the files still ride along in `translationFiles`.
    */
   translations?: boolean;
+  /**
+   * The languages of the board's translation files, from a caller that listed the atlas
+   * directory once for every board (export, zip). Left out, the directory is listed here.
+   */
+  translationLangs?: readonly string[];
 }
 
 /** The files beside a board, as read: its layout overlay and its translations by language. */
@@ -65,11 +70,8 @@ export async function renderAtlasBoard(
   );
   if (!read.ok) return { status: 404, body: { error: "no such board" } };
   const overlay = await readOverlayFile(dir, slug);
-  const translationRead = await readTranslationFiles(
-    dir,
-    slug,
-    (await listTranslationFiles(dir)).get(slug) ?? [],
-  );
+  const langs = options.translationLangs ?? (await listTranslationFiles(dir)).get(slug) ?? [];
+  const translationRead = await readTranslationFiles(dir, slug, langs);
   const beside: BesideFiles = {
     ...(overlay.status === "ok" ? { overlay: overlay.text } : {}),
     ...(translationRead.files.length > 0
