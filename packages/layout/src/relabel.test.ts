@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { type Board, parseBoard } from "@groundboard/schema";
+import { type Board, parseBoard, translatableTexts } from "@groundboard/schema";
 import { describe, expect, it } from "vitest";
 import { BOARD_WORDS } from "./board-words.ts";
 import { layoutBoard } from "./layout.ts";
@@ -118,6 +118,33 @@ describe("relabelLayout in Japanese", () => {
     }
     const captions = seq.nodes.flatMap((n) => (n.caption ? [n.caption.text] : []));
     expect(captions).toContain("システム");
+  });
+
+  it("names each overflowing text by its translation key, and a fixed word by none", async () => {
+    for (const slug of ["api--orders", "place-order-handler", "web--checkout"]) {
+      const board = load(slug);
+      const long = structuredClone(board);
+      const t = (text: string) => `${text} とても長い翻訳の文章が続きます`.repeat(4);
+      for (const n of long.nodes) n.label = t(n.label);
+      for (const e of long.edges) if (e.label) e.label = t(e.label);
+      for (const f of long.fragments ?? [])
+        for (const o of f.operands) if (o.guard) o.guard = t(o.guard);
+      const { overflow } = relabelLayout({
+        laidOut: await layoutBoard(board),
+        source: board,
+        translated: long,
+        words: BOARD_WORDS.ja,
+      });
+      const keys = new Set(translatableTexts(board).map((text) => text.key));
+      expect(
+        overflow.some((o) => o.key !== undefined),
+        slug,
+      ).toBe(true);
+      for (const o of overflow) {
+        if (["tag", "caption", "category"].includes(o.part)) expect(o.key, slug).toBeUndefined();
+        else if (o.key !== undefined) expect(keys.has(o.key), `${slug} ${o.key}`).toBe(true);
+      }
+    }
   });
 
   it("does not count a Japanese participant caption that fits its box against the label", async () => {

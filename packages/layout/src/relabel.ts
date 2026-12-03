@@ -38,6 +38,12 @@ export interface TextOverflow {
   id: string;
   /** Which text of it: `label`, `guard`, `tag`, `caption`, `line`, or a participant's `category`. */
   part: string;
+  /**
+   * The key a translation names the text by (`nodes.<id>.label`, `operands.<id>.guard`), when
+   * the text is the board's own. A row tag, a guard row, a reference caption or a participant's
+   * category is a fixed word of the board's dictionary and has none.
+   */
+  key?: string;
   needed: TextSize;
   room: TextSize;
 }
@@ -73,11 +79,12 @@ export function relabelLayout(input: RelabelInput): {
 } {
   const { laidOut, source, translated, words } = input;
   const overflow: TextOverflow[] = [];
-  const spill = (id: string, part: string, needed: TextSize, room: TextSize) => {
+  const spill = (id: string, part: string, needed: TextSize, room: TextSize, key?: string) => {
     if (needed.width > room.width + SLACK || needed.height > room.height + SLACK) {
       overflow.push({
         id,
         part,
+        ...(key !== undefined ? { key } : {}),
         needed: { width: round(needed.width), height: round(needed.height) },
         room: { width: round(Math.max(0, room.width)), height: round(Math.max(0, room.height)) },
       });
@@ -105,7 +112,13 @@ export function relabelLayout(input: RelabelInput): {
     const wrapAt = Math.max(40, group.width - 24);
     const old = measureText(wrapText(group.label, wrapAt, SMALL_FONT_SIZE), SMALL_FONT_SIZE);
     const now = measureText(wrapText(label, wrapAt, SMALL_FONT_SIZE), SMALL_FONT_SIZE);
-    spill(group.id, "label", now, { width: wrapAt, height: old.height });
+    spill(
+      group.id,
+      "label",
+      now,
+      { width: wrapAt, height: old.height },
+      `groups.${group.id}.label`,
+    );
     return { ...group, label };
   });
 
@@ -148,7 +161,7 @@ export function relabelLayout(input: RelabelInput): {
     const room = shapeRoom(node.shape, node);
     const text = wrapText(now.label, Math.max(1, Math.min(MAX_TEXT_WIDTH, room.width)), FONT_SIZE);
     const size = measureText(text, FONT_SIZE);
-    spill(node.id, "label", size, room);
+    spill(node.id, "label", size, room, `nodes.${node.id}.label`);
     return { ...node, text, textWidth: size.width, textHeight: size.height };
   }
 
@@ -160,16 +173,25 @@ export function relabelLayout(input: RelabelInput): {
       const inner = Math.max(0, node.width - 2 * WIRE_CONTAINER_PADDING);
       const text = elementText(now, inner, SMALL_FONT_SIZE);
       const size = measureText(text, SMALL_FONT_SIZE);
-      spill(node.id, "label", size, { width: inner, height: node.textHeight });
+      spill(
+        node.id,
+        "label",
+        size,
+        { width: inner, height: node.textHeight },
+        `nodes.${node.id}.label`,
+      );
       return { ...node, text, textWidth: size.width, textHeight: size.height };
     }
     const room = wireTextRoom(node.role ?? "container", node.width);
     const text = elementText(now, room.limit);
     const size = measureText(text, FONT_SIZE);
-    spill(node.id, "label", size, {
-      width: room.limit,
-      height: node.height - 2 * room.padY,
-    });
+    spill(
+      node.id,
+      "label",
+      size,
+      { width: room.limit, height: node.height - 2 * room.padY },
+      `nodes.${node.id}.label`,
+    );
     const out: LaidOutNode = { ...node, text, textWidth: size.width, textHeight: size.height };
     if (room.centred) out.textX = round(node.x + (node.width - size.width) / 2);
     out.textY = round(node.y + (node.height - size.height) / 2);
@@ -184,7 +206,13 @@ export function relabelLayout(input: RelabelInput): {
     if (text !== endpointRowText(was)) {
       const wrapped = wrapText(text, wrapAt, FONT_SIZE);
       const size = measureText(wrapped, FONT_SIZE);
-      spill(node.id, "label", size, { width: wrapAt, height: node.textHeight });
+      spill(
+        node.id,
+        "label",
+        size,
+        { width: wrapAt, height: node.textHeight },
+        `nodes.${node.id}.label`,
+      );
       out = { ...out, text: wrapped, textWidth: size.width, textHeight: size.height };
     }
     const parts = node.rowParts;
@@ -224,7 +252,13 @@ export function relabelLayout(input: RelabelInput): {
     const text = wrapText(raw, wrapAt, FONT_SIZE);
     if (text === node.text) return node;
     const size = measureText(text, FONT_SIZE);
-    spill(node.id, "label", size, { width: wrapAt, height: node.textHeight });
+    spill(
+      node.id,
+      "label",
+      size,
+      { width: wrapAt, height: node.textHeight },
+      `nodes.${node.id}.label`,
+    );
     return { ...node, text, textWidth: size.width, textHeight: size.height };
   }
 
@@ -276,6 +310,7 @@ export function relabelLayout(input: RelabelInput): {
         "label",
         { width: out.textWidth, height },
         { width: room, height: roomHeight },
+        `nodes.${node.id}.label`,
       );
       // The caption is a fixed word of the board's dictionary, not text of the translation: it
       // is small and may use the box's padding, so only one wider than the box itself spills.
@@ -296,7 +331,7 @@ export function relabelLayout(input: RelabelInput): {
     if (edge.kind === "message") return relabelMessage(edge, now);
     if (was.label === now.label || now.label === undefined) return edge;
     const label = retext(edge.label, edgeLabelText(now.label), "centre");
-    spill(edge.id, "label", label, edge.label);
+    spill(edge.id, "label", label, edge.label, `edges.${edge.id}.label`);
     return { ...edge, label };
   }
 
@@ -319,7 +354,13 @@ export function relabelLayout(input: RelabelInput): {
       y: round(bottom - size.height),
     };
     const span = selfLoop ? label.width : Math.abs(b[0] - a[0]) - 2 * MESSAGE_LABEL_PAD;
-    spill(edge.id, "label", size, { width: Math.max(span, label.width), height: label.height });
+    spill(
+      edge.id,
+      "label",
+      size,
+      { width: Math.max(span, label.width), height: label.height },
+      `edges.${edge.id}.label`,
+    );
     return { ...edge, label: next };
   }
 
@@ -333,7 +374,7 @@ export function relabelLayout(input: RelabelInput): {
     const content = `${marker.number} ${label}→ ${edge.toRef}`;
     const line = retext(marker.line, content, "left");
     if (line === marker.line) return marker;
-    spill(edge.id, "line", line, marker.line);
+    spill(edge.id, "line", line, marker.line, `edges.${edge.id}.label`);
     return { ...marker, line };
   }
 
@@ -349,7 +390,7 @@ export function relabelLayout(input: RelabelInput): {
         "left",
       );
       if (label !== fragment.label) {
-        spill(fragment.id, "label", label, fragment.label);
+        spill(fragment.id, "label", label, fragment.label, `fragments.${fragment.id}.label`);
         out = { ...out, label };
       }
     }
@@ -362,7 +403,7 @@ export function relabelLayout(input: RelabelInput): {
         "left",
       );
       if (next === operand.guard) return operand;
-      spill(operand.id, "guard", next, operand.guard);
+      spill(operand.id, "guard", next, operand.guard, `operands.${operand.id}.guard`);
       return { ...operand, guard: next };
     });
     return { ...out, operands };

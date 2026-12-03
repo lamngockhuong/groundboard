@@ -484,22 +484,12 @@ interface BoardStatus {
   >;
 }
 
-/** The layout names the text of an element that overflows; a translation names it by its key. */
-const PART_FIELD: Record<string, string> = {
-  label: "label",
-  guard: "guard",
-  tag: "label",
-  line: "label",
-  caption: "label",
-};
-
-function overflowKey(board: Board, id: string, part: string): string {
-  const field = PART_FIELD[part];
-  const text = translatableTexts(board).find(
-    (t) => "id" in t.slot && t.slot.id === id && t.slot.field === field,
-  );
-  return text?.key ?? `${id} (${part})`;
-}
+/**
+ * How `status` names a text that runs past its box: its translation key, or for a fixed word of
+ * the board's dictionary (a row tag, a guard row, a caption) the element and which word.
+ */
+const overflowName = (overflow: { id: string; part: string; key?: string }): string =>
+  overflow.key ?? `${overflow.id} (${overflow.part})`;
 
 async function statusCommand(
   atlas: Atlas,
@@ -555,9 +545,7 @@ async function statusCommand(
         if (!counts) continue;
         counts.overflow = drawn.overflow.length;
         if (drawn.overflow.length > 0)
-          counts.overflowKeys = [
-            ...new Set(drawn.overflow.map((o) => overflowKey(board, o.id, o.part))),
-          ];
+          counts.overflowKeys = [...new Set(drawn.overflow.map(overflowName))];
       }
     }
     boards.push(entry);
