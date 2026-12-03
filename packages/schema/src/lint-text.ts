@@ -138,6 +138,23 @@ function placeholderFor(what: string): string {
   return CREDENTIAL_KINDS.has(what) ? '"<redacted>"' : '"Customer email"';
 }
 
+/** Every pattern of real data or a secret that text a person or an agent wrote is checked for. */
+const TEXT_PATTERNS: ReadonlyArray<[string, Matcher]> = [...CREDENTIAL_PATTERNS, ...PATTERNS];
+
+/**
+ * What kind of real data or secret a text seems to contain ("an email address", "a GitHub
+ * token"), the first of `patterns` that matches; undefined when none does. Never the matched text.
+ */
+export function sensitiveTextKind(
+  text: string,
+  patterns: ReadonlyArray<[string, Matcher]> = TEXT_PATTERNS,
+): string | undefined {
+  for (const [what, pattern] of patterns) {
+    if (pattern.test(text)) return what;
+  }
+  return undefined;
+}
+
 /** Extensions of files that hold prose rather than code. */
 const DOCUMENT_EXTENSIONS = /\.(?:md|mdx|txt|rst|adoc)$/i;
 
@@ -174,16 +191,14 @@ export function lintBoardText(board: Board): string[] {
   const check = (
     path: string,
     text: string | undefined,
-    patterns: ReadonlyArray<[string, Matcher]> = [...CREDENTIAL_PATTERNS, ...PATTERNS],
+    patterns: ReadonlyArray<[string, Matcher]> = TEXT_PATTERNS,
   ) => {
     if (text === undefined) return;
-    for (const [what, pattern] of patterns) {
-      if (pattern.test(text)) {
-        warnings.push(
-          `${path} looks like it contains ${what}; boards are committed, so replace real data with a placeholder such as ${placeholderFor(what)}`,
-        );
-        return;
-      }
+    const what = sensitiveTextKind(text, patterns);
+    if (what !== undefined) {
+      warnings.push(
+        `${path} looks like it contains ${what}; boards are committed, so replace real data with a placeholder such as ${placeholderFor(what)}`,
+      );
     }
   };
   board.nodes.forEach((node, i) => {
@@ -314,13 +329,11 @@ export function lintOverlayText(overlay: Overlay): string[] {
   const warnings: string[] = [];
   overlay.notes.forEach((note, i) => {
     if (note.text === undefined) return;
-    for (const [what, pattern] of [...CREDENTIAL_PATTERNS, ...PATTERNS]) {
-      if (pattern.test(note.text)) {
-        warnings.push(
-          `notes[${i}].text looks like it contains ${what}; overlays are committed, so replace real data with a placeholder`,
-        );
-        return;
-      }
+    const what = sensitiveTextKind(note.text);
+    if (what !== undefined) {
+      warnings.push(
+        `notes[${i}].text looks like it contains ${what}; overlays are committed, so replace real data with a placeholder`,
+      );
     }
   });
   return warnings;

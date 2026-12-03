@@ -33,6 +33,8 @@ export const LIMITS = {
   /** notes in a layout overlay, and the overlay file's size in bytes */
   overlayNotes: 500,
   overlayBytes: 1024 * 1024,
+  /** a translation file's size in bytes: a 500-node board whose details are 2000 characters */
+  translationBytes: 2 * 1024 * 1024,
   /** points of one drawn note (a line, an arrow or a freehand stroke) */
   notePoints: 5000,
 } as const;
