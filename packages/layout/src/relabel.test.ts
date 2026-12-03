@@ -157,6 +157,14 @@ describe("relabelLayout in Japanese", () => {
       translated,
       words: BOARD_WORDS.ja,
     });
+    const before = await layoutBoard(handler);
+    for (const node of laidOut.nodes) {
+      const was = before.nodes.find((n) => n.id === node.id);
+      // A label of the same height leaves its caption exactly where the layout put it.
+      if (node.caption && was?.caption && node.textHeight === was.textHeight) {
+        expect(node.caption.y, node.id).toBe(was.caption.y);
+      }
+    }
     const db = laidOut.nodes.find((n) => n.caption?.text === "データベース");
     expect(db?.caption?.width).toBeGreaterThan(0);
     expect(overflow).toEqual([]);

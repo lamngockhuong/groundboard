@@ -283,7 +283,9 @@ export function relabelLayout(input: RelabelInput): {
     }
     if (node.caption !== undefined && node.category !== undefined) {
       const caption = words.participantCaption[node.category];
-      const y = round((out.textY ?? out.y) + out.textHeight + PARTICIPANT_CAPTION_GAP);
+      // From where the layout put it, moved by what the label's height changed: placing it again
+      // from the rounded label would round twice and could move it by a hundredth.
+      const y = round(node.caption.y + (out.textHeight - node.textHeight));
       if (caption !== node.caption.text || y !== node.caption.y) {
         const size = measureText(caption, SMALL_FONT_SIZE);
         const centre = node.caption.x + node.caption.width / 2;
