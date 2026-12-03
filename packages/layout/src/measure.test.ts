@@ -1,5 +1,12 @@
 import { describe, expect, test } from "vitest";
-import { LINE_HEIGHT, lineWidth, measureText, WIDTH_SAFETY, wrapText } from "./measure.ts";
+import {
+  LINE_HEIGHT,
+  lineWidth,
+  measureText,
+  slashPieces,
+  WIDTH_SAFETY,
+  wrapText,
+} from "./measure.ts";
 import { FONT_SIZE, MAX_TEXT_WIDTH, nodeText } from "./text.ts";
 
 describe("measure", () => {
@@ -68,5 +75,27 @@ describe("nodeText", () => {
       "Checkout requirements agreed with the client in the October workshop, revision 4",
     );
     expect(measureText(long, FONT_SIZE).width).toBeLessThanOrEqual(MAX_TEXT_WIDTH);
+  });
+});
+
+describe("slashPieces", () => {
+  /** How a word was cut before: the same pieces are expected. */
+  const byPattern = (token: string) => token.match(/[^/]*\/|[^/]+$/g) ?? [token];
+
+  test("cuts after each slash, keeping it, as the pattern did", () => {
+    for (const token of ["", "a", "/", "//", "a/", "/a", "a/b", "a//b/", "src/a/b.ts", "/x/y/"]) {
+      expect(slashPieces(token), token).toEqual(byPattern(token));
+    }
+    expect(slashPieces("src/a/b.ts")).toEqual(["src/", "a/", "b.ts"]);
+  });
+
+  test("a long run of slashes is cut in one pass, and wraps", () => {
+    const slashes = "/".repeat(100_000);
+    const pieces = slashPieces(`${slashes}x`);
+    expect(pieces).toHaveLength(100_001);
+    expect(pieces.at(-1)).toBe("x");
+    expect(slashPieces("a".repeat(100_000))).toEqual(["a".repeat(100_000)]);
+    const long = `${"/".repeat(5_000)}a`;
+    expect(wrapText(long, 200, 16).replaceAll("\n", "")).toBe(long);
   });
 });

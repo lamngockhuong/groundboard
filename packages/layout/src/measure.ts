@@ -56,12 +56,28 @@ function breakByChars(token: string, maxWidth: number, fontSize: number): string
   return parts;
 }
 
+/**
+ * A word cut after each `/`, the slash kept at the end of its piece: `a/b/c` gives `a/`, `b/`,
+ * `c`. A word with no slash is one piece, the empty word included. Scans once, so a long run of
+ * slashes costs no more than its length.
+ */
+export function slashPieces(token: string): string[] {
+  const pieces: string[] = [];
+  let start = 0;
+  for (let slash = token.indexOf("/"); slash !== -1; slash = token.indexOf("/", start)) {
+    pieces.push(token.slice(start, slash + 1));
+    start = slash + 1;
+  }
+  if (start < token.length || pieces.length === 0) pieces.push(token.slice(start));
+  return pieces;
+}
+
 /** Breaks a word wider than `maxWidth`: after `/` where possible (paths), else per character. */
 function breakLongToken(token: string, maxWidth: number, fontSize: number): string[] {
   const fits = (s: string) => lineWidth(s, fontSize) * WIDTH_SAFETY <= maxWidth;
   const parts: string[] = [];
   let current = "";
-  for (const piece of token.match(/[^/]*\/|[^/]+$/g) ?? [token]) {
+  for (const piece of slashPieces(token)) {
     if (fits(current + piece)) {
       current += piece;
       continue;
