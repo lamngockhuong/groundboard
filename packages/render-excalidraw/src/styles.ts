@@ -233,24 +233,6 @@ export const ROLE_STYLES: Record<
   bar: { strokeColor: "#dee2e6", backgroundColor: "#f1f3f5", textColor: INK, rounded: false },
 };
 
-export const KIND_LABELS: Record<NodeKind, string> = {
-  step: "step",
-  state: "state",
-  decision: "decision",
-  cause: "cause",
-  rejected: "rejected option",
-  fact: "fact",
-  question: "open question",
-  note: "note",
-  screen: "screen",
-  element: "screen element",
-  resource: "API resource",
-  endpoint: "API endpoint",
-  table: "table",
-  job: "background job",
-  participant: "participant",
-};
-
 export interface EdgeStyle {
   strokeColor: string;
   strokeStyle: StrokeStyle;

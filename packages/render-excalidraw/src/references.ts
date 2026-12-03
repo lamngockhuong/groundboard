@@ -1,3 +1,4 @@
+import { BOARD_WORDS, type BoardWords } from "@groundboard/layout/board-words";
 import { measureText } from "@groundboard/layout/text";
 import type { LaidOutBoard, LaidOutNode, LaidOutReference } from "@groundboard/layout/types";
 import {
@@ -39,13 +40,14 @@ export interface ReferenceImage {
 /** The caption under a reference image; layout measures it, the renderer draws it. */
 export function referenceCaption(
   reference: Pick<ReferenceImage, "figma" | "fetchedAt" | "designChanged">,
+  words: BoardWords = BOARD_WORDS.en,
 ): string {
   const parts = [
-    `Figma reference (node ${reference.figma.nodeId})`,
-    `fetched ${reference.fetchedAt.slice(0, 10)}`,
-    "not re-checkable",
+    words.referenceNode(reference.figma.nodeId),
+    words.referenceFetched(reference.fetchedAt.slice(0, 10)),
+    words.referenceNotRecheckable,
   ];
-  if (reference.designChanged) parts.push("design changed since fetch");
+  if (reference.designChanged) parts.push(words.referenceDesignChanged);
   return parts.join(" · ");
 }
 

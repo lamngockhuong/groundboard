@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { layoutBoard, type ReferenceSize } from "@groundboard/layout";
+import { BOARD_WORDS, layoutBoard, type ReferenceSize } from "@groundboard/layout";
 import {
   type Board,
   designChanged,
@@ -271,5 +271,21 @@ describe("reference images", () => {
       text: "Figma reference: boxes and numbers match the wireframe",
     });
     expect(without.byId.has("refimg/legend-label/reference")).toBe(false);
+  });
+});
+
+describe("referenceCaption in Japanese", () => {
+  test("names the node, the date, and that the design changed", () => {
+    const image = {
+      figma: { fileKey: "AbCdEfGhIj12", nodeId: "12:34" },
+      fetchedAt: "2026-11-20T08:00:00Z",
+      designChanged: true,
+    };
+    expect(referenceCaption(image)).toBe(
+      "Figma reference (node 12:34) · fetched 2026-11-20 · not re-checkable · design changed since fetch",
+    );
+    expect(referenceCaption(image, BOARD_WORDS.ja)).toBe(
+      "Figma 参照 (ノード 12:34) · 取得日 2026-11-20 · 再確認不可 · 取得後にデザイン変更あり",
+    );
   });
 });

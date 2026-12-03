@@ -6,6 +6,7 @@ import {
   messageOrder,
   operandChain,
 } from "@groundboard/schema";
+import { BOARD_WORDS, type BoardWords } from "./board-words.ts";
 import { measureText, wrapText } from "./measure.ts";
 import {
   FONT_SIZE,
@@ -86,9 +87,10 @@ const round = (n: number) => Math.round(n * 100) / 100;
 export function messageText(
   number: number,
   edge: Pick<BoardEdge, "label" | "messageType">,
+  words: BoardWords = BOARD_WORDS.en,
 ): string {
   const label = edge.label?.trim() ?? "";
-  const suffix = edge.messageType === "async" ? " (async)" : "";
+  const suffix = edge.messageType === "async" ? words.asyncSuffix : "";
   return wrapText(`${number}. ${label}${suffix}`.trim(), MAX_TEXT_WIDTH, SMALL_FONT_SIZE);
 }
 
@@ -117,7 +119,7 @@ export function layoutSequence(board: Board): LaidOutBoard {
   // Columns: each box as wide as its label (wrapped) and its category, all as tall as the tallest.
   const columns: Column[] = participants.map((p, index) => {
     const label = nodeText(p);
-    const caption = p.category ?? "";
+    const caption = p.category === undefined ? "" : BOARD_WORDS.en.participantCaption[p.category];
     const labelSize = measureText(label, FONT_SIZE);
     const captionSize = measureText(caption, SMALL_FONT_SIZE);
     return {

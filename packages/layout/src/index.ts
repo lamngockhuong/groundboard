@@ -1,3 +1,11 @@
+export {
+  BOARD_WORD_LANGS,
+  BOARD_WORDS,
+  type BoardWordLang,
+  type BoardWords,
+  boardWordsFor,
+  type RowTagWord,
+} from "./board-words.ts";
 export { COLUMN_PREFIX, columnRowId } from "./card.ts";
 export { type LayoutOptions, layoutBoard } from "./layout.ts";
 export { LINE_HEIGHT, lineWidth, measureText, WIDTH_SAFETY, wrapText } from "./measure.ts";
