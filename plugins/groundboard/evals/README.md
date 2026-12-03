@@ -50,6 +50,23 @@ Two kinds of grader:
 - `07-skill-fired` (`tool_used: Skill`) confirms the with-arm loaded the skill. In a two-arm run
   it is an indicator only, not part of the score.
 
+## The `translate` case
+
+`translate-board-ja` measures the `translate` skill, not `board`: `repo/` holds one Vietnamese
+board (`.groundboard/huy-don-hang.board.json`, with `lang: "vi"`) and a glossary the prompt says
+the team approved, so the skill has no reason to stop and ask. The graders:
+
+- `01-every-text-current` (weight 3): `.groundboard/huy-don-hang.ja.json` holds the hash of each
+  of the board's 19 texts. Only `groundboard translate merge` writes a hash that matches, so this
+  says every text was translated through the CLI and none is missing or out of date.
+- `02-names-kept`: the method and path, both error codes with their status, and every name in
+  backticks appear in the translation exactly as written.
+- `03-board-unchanged`: the board file still starts as written and keeps its open question.
+- `04-meaning-kept` (llm, weight 2): each text says what its source says; the questions stay
+  questions and the last still names who decides.
+- `05-glossary-used` (llm): the glossary's terms and the です/ます register.
+- `06-skill-fired`: the with-arm loaded `translate`.
+
 ## Before the first run
 
 The cases draw the PNG with this repository's own build, because `@groundboard/png` is not on

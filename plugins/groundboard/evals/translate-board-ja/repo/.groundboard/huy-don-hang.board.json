@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "lang": "vi",
+  "title": "Huỷ đơn hàng",
+  "question": "Khi khách bấm huỷ, đơn hàng nào được huỷ và khi nào được hoàn tiền?",
+  "nodes": [
+    {
+      "id": "nhan-yeu-cau",
+      "kind": "step",
+      "label": "POST /api/orders/:id/cancel nhận yêu cầu huỷ",
+      "detail": "Gọi `cancelOrder(db, orderId, userId)` với đơn hàng và người dùng đang đăng nhập.",
+      "sourceIds": ["s-route"]
+    },
+    {
+      "id": "kiem-tra-chu",
+      "kind": "decision",
+      "label": "Đơn hàng có thuộc về khách này không?",
+      "sourceIds": ["s-owner"]
+    },
+    {
+      "id": "khong-tim-thay",
+      "kind": "step",
+      "label": "Trả về 404 ORDER_NOT_FOUND",
+      "detail": "Không nói đơn hàng có tồn tại hay không, để không lộ đơn của người khác.",
+      "sourceIds": ["s-404"]
+    },
+    {
+      "id": "da-giao",
+      "kind": "decision",
+      "label": "Trạng thái là `shipped`?",
+      "sourceIds": ["s-shipped"]
+    },
+    {
+      "id": "tu-choi",
+      "kind": "step",
+      "label": "Từ chối với 409 ORDER_ALREADY_SHIPPED",
+      "detail": "Đơn đã giao thì không huỷ được nữa; khách phải yêu cầu trả hàng.",
+      "sourceIds": ["s-409"]
+    },
+    {
+      "id": "hoan-tien",
+      "kind": "step",
+      "label": "Đơn đã thanh toán: tạo khoản hoàn tiền trong bảng `refunds`",
+      "detail": "Số tiền hoàn bằng `order.total`.",
+      "sourceIds": ["s-refund"]
+    },
+    {
+      "id": "da-huy",
+      "kind": "state",
+      "label": "Đơn hàng ở trạng thái `cancelled`",
+      "sourceIds": ["s-cancelled"]
+    },
+    {
+      "id": "phi-huy",
+      "kind": "question",
+      "label": "Có thu phí huỷ với đơn đã thanh toán không? (bộ phận kinh doanh quyết định)",
+      "sourceIds": []
+    }
+  ],
+  "edges": [
+    { "id": "e1", "from": "nhan-yeu-cau", "to": "kiem-tra-chu", "kind": "flow" },
+    { "id": "e2", "from": "kiem-tra-chu", "to": "khong-tim-thay", "kind": "flow", "label": "không" },
+    { "id": "e3", "from": "kiem-tra-chu", "to": "da-giao", "kind": "flow", "label": "có" },
+    { "id": "e4", "from": "da-giao", "to": "tu-choi", "kind": "flow", "label": "đã giao" },
+    { "id": "e5", "from": "da-giao", "to": "hoan-tien", "kind": "flow", "label": "status là `paid`" },
+    { "id": "e6", "from": "da-giao", "to": "da-huy", "kind": "flow", "label": "status là `pending`" },
+    { "id": "e7", "from": "hoan-tien", "to": "da-huy", "kind": "flow" }
+  ],
+  "sources": [
+    { "id": "s-route", "path": "src/orders/cancel.ts", "line": 5, "endLine": 6, "quote": "export async function cancelOrder(db: Db, orderId: string, userId: string) {" },
+    { "id": "s-owner", "path": "src/orders/cancel.ts", "line": 8, "quote": "if (!order || order.userId !== userId) {" },
+    { "id": "s-404", "path": "src/orders/cancel.ts", "line": 9, "quote": "throw new HttpError(404, \"ORDER_NOT_FOUND\");" },
+    { "id": "s-shipped", "path": "src/orders/cancel.ts", "line": 11, "quote": "if (order.status === \"shipped\") {" },
+    { "id": "s-409", "path": "src/orders/cancel.ts", "line": 12, "quote": "throw new HttpError(409, \"ORDER_ALREADY_SHIPPED\");" },
+    { "id": "s-refund", "path": "src/orders/cancel.ts", "line": 14, "endLine": 15, "quote": "await db.refunds.insert({ orderId, amount: order.total });" },
+    { "id": "s-cancelled", "path": "src/orders/cancel.ts", "line": 17, "quote": "await db.orders.update(orderId, { status: \"cancelled\" });" }
+  ]
+}
