@@ -39,8 +39,9 @@ computes the hashes and writes the files; nothing else should.
 Commands:
   status [--lang <lang>] [--json] [--no-overflow]
       Per board: its language, then for each translation how many texts are current, out of
-      date and missing, keys of text the board no longer has, and texts that do not fit their
-      box (lays each board out; --no-overflow skips that). Exits 0 however much is missing.
+      date and missing, keys of text the board no longer has, and the keys of texts that do not
+      fit their box (lays each board out; --no-overflow skips that). Exits 0 however much is
+      missing.
   pending <slug> --lang <lang> [--limit <n>]
       Print, as JSON, the texts of one board that have no current translation, in board order,
       each with the hash to send back, what kind of text it is, words that help translate it,
@@ -474,8 +475,30 @@ interface BoardStatus {
   lang: string | null;
   translations: Record<
     string,
-    TranslationCoverage & { orphans: number; overflow?: number; invalid?: true }
+    TranslationCoverage & {
+      orphans: number;
+      overflow?: number;
+      overflowKeys?: string[];
+      invalid?: true;
+    }
   >;
+}
+
+/** The layout names the text of an element that overflows; a translation names it by its key. */
+const PART_FIELD: Record<string, string> = {
+  label: "label",
+  guard: "guard",
+  tag: "label",
+  line: "label",
+  caption: "label",
+};
+
+function overflowKey(board: Board, id: string, part: string): string {
+  const field = PART_FIELD[part];
+  const text = translatableTexts(board).find(
+    (t) => "id" in t.slot && t.slot.id === id && t.slot.field === field,
+  );
+  return text?.key ?? `${id} (${part})`;
 }
 
 async function statusCommand(
@@ -529,7 +552,12 @@ async function statusCommand(
       });
       for (const [lang, drawn] of Object.entries(rendered.translations ?? {})) {
         const counts = entry.translations[lang];
-        if (counts) counts.overflow = drawn.overflow.length;
+        if (!counts) continue;
+        counts.overflow = drawn.overflow.length;
+        if (drawn.overflow.length > 0)
+          counts.overflowKeys = [
+            ...new Set(drawn.overflow.map((o) => overflowKey(board, o.id, o.part))),
+          ];
       }
     }
     boards.push(entry);
@@ -564,7 +592,10 @@ async function statusCommand(
     `${t.fresh}/${t.total} current, ${t.stale} out of date, ${t.missing} missing${t.orphans > 0 ? `, ${t.orphans} orphaned` : ""}${t.overflow ? `, ${t.overflow} too long for their box` : ""}${t.invalid ? " (the file is invalid)" : ""}`;
   for (const board of boards) {
     out += `${board.slug} (${board.lang ?? "language not set"})\n`;
-    for (const [lang, t] of Object.entries(board.translations)) out += `  ${lang}: ${counts(t)}\n`;
+    for (const [lang, t] of Object.entries(board.translations)) {
+      out += `  ${lang}: ${counts(t)}\n`;
+      if (t.overflowKeys) out += `    too long: ${t.overflowKeys.join(", ")}\n`;
+    }
   }
   if (languages.length === 0) out += "no translations yet\n";
   for (const [lang, t] of Object.entries(totals)) out += `total ${lang}: ${counts(t)}\n`;

@@ -320,6 +320,8 @@ describe("translate status", () => {
     expect(text.out).toMatch(
       /^web--checkout \(en\)\n {2}ja: 1\/\d+ current, 0 out of date, \d+ missing, 1 too long for their box$/m,
     );
+    // Which text runs past its box, by its key, so the wording to shorten is known.
+    expect(text.out).toContain(`1 too long for their box\n    too long: ${button.key}\n`);
     expect(text.out).toMatch(/^total ja: \d+\/\d+ current/m);
 
     const json = JSON.parse((await translate(["status", "--json", "--no-overflow"])).out);

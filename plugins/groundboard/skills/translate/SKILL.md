@@ -140,9 +140,10 @@ reporting, read a sample of each subagent's translations against the glossary.
 npx groundboard translate status --lang <lang>
 ```
 
-This run also lays out each board and counts the translated texts that run past their box. Report
-the current, out-of-date and missing counts, the boards with overflowing text (a shorter wording
-fixes most), and any entry `merge` refused that is still unresolved. Then run
+This run also lays out each board and lists, under `too long:`, the keys of translated texts that
+run past their box. Write a shorter wording for each and merge it again (same `from`); report the
+ones no natural shorter wording fits. Report the current, out-of-date and missing counts, the
+texts still too long, and any entry `merge` refused that is still unresolved. Then run
 `npx groundboard atlas check` (or the `check_atlas` tool): it warns about a translation into the
 board's own language, out-of-date or orphaned keys, and text that looks sensitive.
 
