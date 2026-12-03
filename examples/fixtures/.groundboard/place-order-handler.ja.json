@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "lang": "ja",
+  "board": {
+    "title": {
+      "text": "注文の確定（ハンドラー）",
+      "from": "f6ebb17beb81"
+    },
+    "question": {
+      "text": "POST /api/orders は呼ばれた後に何をしますか？",
+      "from": "98358cab434c"
+    }
+  },
+  "nodes": {
+    "customer": {
+      "label": {
+        "text": "顧客",
+        "from": "bf3763383aaf"
+      }
+    },
+    "api": {
+      "label": {
+        "text": "注文 API",
+        "from": "efd5936644db"
+      }
+    },
+    "bank": {
+      "label": {
+        "text": "決済ゲートウェイ",
+        "from": "e845686e099a"
+      },
+      "detail": {
+        "text": "銀行のカード決済 API。そのクライアント経由で呼びます。",
+        "from": "d0bc7f58c53f"
+      }
+    },
+    "db": {
+      "label": {
+        "text": "DB",
+        "from": "fa7fe67124e9"
+      }
+    },
+    "queue": {
+      "label": {
+        "text": "キュー",
+        "from": "5332363197ce"
+      }
+    },
+    "retry": {
+      "label": {
+        "text": "402 の後、顧客は別のカードで支払い直せますか？それとも最初からやり直す必要がありますか？",
+        "from": "d96c7cfd620e"
+      }
+    }
+  },
+  "edges": {
+    "call": {
+      "label": {
+        "text": "POST /api/orders",
+        "from": "6b48c5c57a69"
+      }
+    },
+    "authorize": {
+      "label": {
+        "text": "合計額をオーソリ",
+        "from": "7b66feab5f51"
+      }
+    },
+    "authorized": {
+      "label": {
+        "text": "可否とオーソリ ID",
+        "from": "8aec7aabe9c3"
+      }
+    },
+    "insert": {
+      "label": {
+        "text": "注文を挿入（ステータス placed）",
+        "from": "d1313074978d"
+      }
+    },
+    "insert-line": {
+      "label": {
+        "text": "明細を挿入",
+        "from": "277531d6b4b9"
+      }
+    },
+    "enqueue": {
+      "label": {
+        "text": "注文 ID 付きで send-receipt",
+        "from": "e58d5da615c0"
+      }
+    },
+    "created": {
+      "label": {
+        "text": "201 と注文 ID",
+        "from": "dfa7c5d03b82"
+      }
+    },
+    "refused": {
+      "label": {
+        "text": "402 決済拒否",
+        "from": "c8e002ca6eb5"
+      }
+    }
+  },
+  "operands": {
+    "ok": {
+      "guard": {
+        "text": "オーソリ済",
+        "from": "04dd9c7e9464"
+      }
+    },
+    "declined": {
+      "guard": {
+        "text": "オーソリ失敗",
+        "from": "aa20c05e7420"
+      }
+    },
+    "each": {
+      "guard": {
+        "text": "カートの各明細",
+        "from": "75ddb8e80e53"
+      }
+    }
+  }
+}

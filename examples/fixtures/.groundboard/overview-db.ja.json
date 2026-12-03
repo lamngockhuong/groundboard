@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "lang": "ja",
+  "board": {
+    "title": {
+      "text": "ショップのデータベース",
+      "from": "5ed4b269aff4"
+    },
+    "question": {
+      "text": "ショップはどのテーブルを持ち、それらはどう関係していますか？",
+      "from": "6933b07e0101"
+    }
+  },
+  "nodes": {
+    "orders": {
+      "label": {
+        "text": "orders",
+        "from": "1c168adb00d2"
+      }
+    },
+    "order-items": {
+      "label": {
+        "text": "order_items",
+        "from": "ff26d5ddaf79"
+      }
+    },
+    "products": {
+      "label": {
+        "text": "products",
+        "from": "0a3e27b8ca81"
+      },
+      "columns": {
+        "archived-at": {
+          "note": {
+            "text": "商品が販売中の間は NULL",
+            "from": "070c4b80b0d5"
+          }
+        }
+      }
+    },
+    "cart-lines": {
+      "label": {
+        "text": "cart_lines",
+        "from": "0234f4bd3f99"
+      }
+    }
+  }
+}

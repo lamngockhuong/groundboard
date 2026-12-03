@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "lang": "ja",
+  "board": {
+    "title": {
+      "text": "注文 API",
+      "from": "efd5936644db"
+    },
+    "question": {
+      "text": "注文リソースはどのエンドポイントを提供しますか？",
+      "from": "fbf3c561a83c"
+    }
+  },
+  "nodes": {
+    "orders": {
+      "label": {
+        "text": "注文",
+        "from": "b7e8acdd522e"
+      }
+    },
+    "create-order": {
+      "label": {
+        "text": "注文する",
+        "from": "1153f62c2ca4"
+      },
+      "detail": {
+        "text": "まず決済ゲートウェイに合計額のオーソリを依頼します。カードが拒否されると 402 で終わり、何も保存しません。",
+        "from": "efa9764dfaea"
+      }
+    },
+    "get-order": {
+      "label": {
+        "text": "注文を1件取得",
+        "from": "dc4cdfdda63d"
+      }
+    }
+  }
+}
