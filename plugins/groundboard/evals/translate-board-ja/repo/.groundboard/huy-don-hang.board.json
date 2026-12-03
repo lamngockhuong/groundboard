@@ -59,20 +59,75 @@
   ],
   "edges": [
     { "id": "e1", "from": "nhan-yeu-cau", "to": "kiem-tra-chu", "kind": "flow" },
-    { "id": "e2", "from": "kiem-tra-chu", "to": "khong-tim-thay", "kind": "flow", "label": "không" },
+    {
+      "id": "e2",
+      "from": "kiem-tra-chu",
+      "to": "khong-tim-thay",
+      "kind": "flow",
+      "label": "không"
+    },
     { "id": "e3", "from": "kiem-tra-chu", "to": "da-giao", "kind": "flow", "label": "có" },
     { "id": "e4", "from": "da-giao", "to": "tu-choi", "kind": "flow", "label": "đã giao" },
-    { "id": "e5", "from": "da-giao", "to": "hoan-tien", "kind": "flow", "label": "status là `paid`" },
-    { "id": "e6", "from": "da-giao", "to": "da-huy", "kind": "flow", "label": "status là `pending`" },
+    {
+      "id": "e5",
+      "from": "da-giao",
+      "to": "hoan-tien",
+      "kind": "flow",
+      "label": "status là `paid`"
+    },
+    {
+      "id": "e6",
+      "from": "da-giao",
+      "to": "da-huy",
+      "kind": "flow",
+      "label": "status là `pending`"
+    },
     { "id": "e7", "from": "hoan-tien", "to": "da-huy", "kind": "flow" }
   ],
   "sources": [
-    { "id": "s-route", "path": "src/orders/cancel.ts", "line": 5, "endLine": 6, "quote": "export async function cancelOrder(db: Db, orderId: string, userId: string) {" },
-    { "id": "s-owner", "path": "src/orders/cancel.ts", "line": 8, "quote": "if (!order || order.userId !== userId) {" },
-    { "id": "s-404", "path": "src/orders/cancel.ts", "line": 9, "quote": "throw new HttpError(404, \"ORDER_NOT_FOUND\");" },
-    { "id": "s-shipped", "path": "src/orders/cancel.ts", "line": 11, "quote": "if (order.status === \"shipped\") {" },
-    { "id": "s-409", "path": "src/orders/cancel.ts", "line": 12, "quote": "throw new HttpError(409, \"ORDER_ALREADY_SHIPPED\");" },
-    { "id": "s-refund", "path": "src/orders/cancel.ts", "line": 14, "endLine": 15, "quote": "await db.refunds.insert({ orderId, amount: order.total });" },
-    { "id": "s-cancelled", "path": "src/orders/cancel.ts", "line": 17, "quote": "await db.orders.update(orderId, { status: \"cancelled\" });" }
+    {
+      "id": "s-route",
+      "path": "src/orders/cancel.ts",
+      "line": 5,
+      "endLine": 6,
+      "quote": "export async function cancelOrder(db: Db, orderId: string, userId: string) {"
+    },
+    {
+      "id": "s-owner",
+      "path": "src/orders/cancel.ts",
+      "line": 8,
+      "quote": "if (!order || order.userId !== userId) {"
+    },
+    {
+      "id": "s-404",
+      "path": "src/orders/cancel.ts",
+      "line": 9,
+      "quote": "throw new HttpError(404, \"ORDER_NOT_FOUND\");"
+    },
+    {
+      "id": "s-shipped",
+      "path": "src/orders/cancel.ts",
+      "line": 11,
+      "quote": "if (order.status === \"shipped\") {"
+    },
+    {
+      "id": "s-409",
+      "path": "src/orders/cancel.ts",
+      "line": 12,
+      "quote": "throw new HttpError(409, \"ORDER_ALREADY_SHIPPED\");"
+    },
+    {
+      "id": "s-refund",
+      "path": "src/orders/cancel.ts",
+      "line": 14,
+      "endLine": 15,
+      "quote": "await db.refunds.insert({ orderId, amount: order.total });"
+    },
+    {
+      "id": "s-cancelled",
+      "path": "src/orders/cancel.ts",
+      "line": 17,
+      "quote": "await db.orders.update(orderId, { status: \"cancelled\" });"
+    }
   ]
 }
