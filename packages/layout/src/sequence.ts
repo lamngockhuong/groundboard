@@ -84,15 +84,29 @@ const ANCHOR_INSET = 6;
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
-/** The text a message is drawn with: its number, its label, and `(async)` for an async one. */
+/**
+ * The text a message is drawn with: its number, its label, and `(async)` for an async one,
+ * wrapped at `wrapAt` pixels.
+ */
 export function messageText(
   number: number,
   edge: Pick<BoardEdge, "label" | "messageType">,
   words: BoardWords = BOARD_WORDS.en,
+  wrapAt: number = MAX_TEXT_WIDTH,
 ): string {
   const label = edge.label?.trim() ?? "";
   const suffix = edge.messageType === "async" ? words.asyncSuffix : "";
-  return wrapText(`${number}. ${label}${suffix}`.trim(), MAX_TEXT_WIDTH, SMALL_FONT_SIZE);
+  return wrapText(`${number}. ${label}${suffix}`.trim(), wrapAt, SMALL_FONT_SIZE);
+}
+
+/** The text an operand's guard is drawn with, in brackets, wrapped at `wrapAt` pixels. */
+export function guardText(guard: string, wrapAt: number = MAX_TEXT_WIDTH): string {
+  return wrapText(`[${guard}]`, wrapAt, SMALL_FONT_SIZE);
+}
+
+/** The text a fragment's label is drawn with, wrapped at `wrapAt` pixels. */
+export function fragmentLabelText(label: string, wrapAt: number = MAX_TEXT_WIDTH): string {
+  return wrapText(label, wrapAt, SMALL_FONT_SIZE);
 }
 
 /** The width a participant's box of `width` leaves for its label and caption. */
@@ -107,6 +121,12 @@ export function participantTextWidth(
 export const PARTICIPANT_CAPTION_GAP = CAPTION_GAP;
 /** Space between a message's label and its arrow, on each side of the label. */
 export const MESSAGE_LABEL_PAD = LABEL_PAD;
+/** Space between the parts of a fragment header, and between the last of them and the frame. */
+export const FRAGMENT_HEADER_GAP = HEADER_GAP;
+/** How far a frame reaches past the columns and the labels of the messages inside it, at least. */
+export const FRAGMENT_MESSAGE_PAD = FRAGMENT_PAD;
+/** Between the end of a message (its label or its arrow) and the line to a node about it. */
+export const MESSAGE_ANCHOR_GAP = ANCHOR_GAP;
 
 const textBox = (text: string, fontSize: number, x: number, y: number): LaidOutText => {
   const size = measureText(text, fontSize);
@@ -219,11 +239,9 @@ export function layoutSequence(board: Board): LaidOutBoard {
     }
   >();
   const headerOf = new Map<string, { tag: string; label?: string; guard?: string }>();
-  const guardText = (operandId: string) => {
+  const operandGuard = (operandId: string) => {
     const guard = fragmentOfOperand.get(operandId)?.operands.find((o) => o.id === operandId)?.guard;
-    return guard === undefined
-      ? undefined
-      : wrapText(`[${guard}]`, MAX_TEXT_WIDTH, SMALL_FONT_SIZE);
+    return guard === undefined ? undefined : guardText(guard);
   };
   const bandHeight = (parts: Array<string | undefined>) =>
     Math.max(
@@ -252,7 +270,7 @@ export function layoutSequence(board: Board): LaidOutBoard {
   };
   const openOperand = (operandId: string, divider: boolean) => {
     const fragment = fragmentOfOperand.get(operandId) as BoardFragment;
-    const guard = guardText(operandId);
+    const guard = operandGuard(operandId);
     if (divider) {
       (frames.get(fragment.id) as { operands: Map<string, number> }).operands.set(operandId, y);
       y += bandHeight([undefined, guard]);
@@ -260,7 +278,7 @@ export function layoutSequence(board: Board): LaidOutBoard {
     }
     const header: { tag: string; label?: string; guard?: string } = { tag: fragment.kind };
     if (fragment.label !== undefined) {
-      header.label = wrapText(fragment.label, MAX_TEXT_WIDTH, SMALL_FONT_SIZE);
+      header.label = fragmentLabelText(fragment.label);
     }
     if (guard !== undefined) header.guard = guard;
     headerOf.set(fragment.id, header);
@@ -390,7 +408,7 @@ export function layoutSequence(board: Board): LaidOutBoard {
     const operands = fragment.operands.flatMap((operand, i) => {
       const at = frame.operands.get(operand.id);
       if (at === undefined) return [];
-      const guard = guardText(operand.id);
+      const guard = operandGuard(operand.id);
       const out: LaidOutSequenceFragment["operands"][number] = { id: operand.id, y: round(at) };
       if (guard !== undefined) {
         out.guard =

@@ -11,10 +11,16 @@ import {
   triggerRowText,
 } from "./card.ts";
 import { measureText, type TextSize, wrapText } from "./measure.ts";
+import { markerLineText } from "./ref-markers.ts";
 import { MIN_CAPTION_WIDTH } from "./references.ts";
 import {
+  FRAGMENT_HEADER_GAP,
+  FRAGMENT_MESSAGE_PAD,
+  fragmentLabelText,
+  MESSAGE_ANCHOR_GAP,
   MESSAGE_LABEL_PAD,
   messageText,
+  guardText as operandGuardText,
   PARTICIPANT_CAPTION_GAP,
   participantTextWidth,
 } from "./sequence.ts";
@@ -64,6 +70,14 @@ export interface RelabelInput {
 const round = (n: number) => Math.round(n * 100) / 100;
 /** A text this much bigger than its room is not counted as spilling: rounding. */
 const SLACK = 0.5;
+/**
+ * Whether a measured width runs past a room. `measureText` rounds a width up while `wrapText`
+ * fits a line to the exact room, so text wrapped to a room of 67.2 px measures 68: the room is
+ * rounded up the same way.
+ */
+const wider = (width: number, room: number) => width > Math.ceil(room) + SLACK;
+/** Narrowest a ref marker's label is wrapped at to leave room for its ref: below, it breaks per letter. */
+const MIN_MARKER_LABEL_WIDTH = 40;
 
 /**
  * Puts the text of a translation into a board laid out for its source text. Every box, group,
@@ -80,7 +94,7 @@ export function relabelLayout(input: RelabelInput): {
   const { laidOut, source, translated, words } = input;
   const overflow: TextOverflow[] = [];
   const spill = (id: string, part: string, needed: TextSize, room: TextSize, key?: string) => {
-    if (needed.width > room.width + SLACK || needed.height > room.height + SLACK) {
+    if (wider(needed.width, room.width) || needed.height > room.height + SLACK) {
       overflow.push({
         id,
         part,
@@ -99,6 +113,19 @@ export function relabelLayout(input: RelabelInput): {
     nodes: new Map(translated.nodes.map((n) => [n.id, n])),
     edges: new Map(translated.edges.map((e) => [e.id, e])),
   };
+
+  // Every line of a frame's ref marker list starts at the list's left edge, and the layout
+  // leaves the list as wide as its widest line: that is the room of each line.
+  const listRight = new Map<string, number>();
+  for (const edge of laidOut.edges) {
+    const line = edge.marker?.line;
+    if (edge.marker === undefined || line === undefined) continue;
+    const right = line.x + line.width;
+    listRight.set(
+      edge.marker.screenId,
+      Math.max(listRight.get(edge.marker.screenId) ?? right, right),
+    );
+  }
 
   const nodes = laidOut.nodes.map((node) => relabelNode(node));
   const edges = laidOut.edges.map((edge) => relabelEdge(edge));
@@ -327,8 +354,11 @@ export function relabelLayout(input: RelabelInput): {
     const was = before.edges.get(edge.id);
     const now = after.edges.get(edge.id);
     if (was === undefined || now === undefined) return edge;
-    if (edge.marker !== undefined)
-      return { ...edge, marker: relabelMarker(edge, edge.marker, now) };
+    if (edge.marker !== undefined) {
+      if (was.label === now.label) return edge;
+      const marker = relabelMarker(edge, edge.marker, now);
+      return marker === edge.marker ? edge : { ...edge, marker };
+    }
     if (edge.label === undefined) return edge;
     if (edge.kind === "message") return relabelMessage(edge, now);
     if (was.label === now.label || now.label === undefined) return edge;
@@ -337,15 +367,24 @@ export function relabelLayout(input: RelabelInput): {
     return { ...edge, label };
   }
 
-  /** A message's label: above its arrow, centred between its participants. */
+  /**
+   * A message's label: above its arrow, centred between its participants. Its room is the space
+   * the layout left between the two lifelines (for a message to itself, up to the next lifeline),
+   * never less than its source block, and the translation wraps to that room rather than to the
+   * width the layout wraps a source label at.
+   */
   function relabelMessage(edge: LaidOutEdge, now: BoardEdge): LaidOutEdge {
     const label = edge.label as NonNullable<LaidOutEdge["label"]>;
     const number = edge.number ?? 0;
-    const text = messageText(number, now, words);
-    if (text === label.text) return edge;
-    const size = measureText(text, SMALL_FONT_SIZE);
+    if (messageText(number, now, words) === label.text) return edge;
     const [a, b] = edge.points as [readonly [number, number], readonly [number, number]];
     const selfLoop = edge.from === edge.to;
+    const room = Math.max(
+      selfLoop ? selfLoopRight(edge, now) - label.x : Math.abs(b[0] - a[0]) - 2 * MESSAGE_LABEL_PAD,
+      label.width,
+    );
+    const text = messageText(number, now, words, Math.max(1, Math.floor(room)));
+    const size = measureText(text, SMALL_FONT_SIZE);
     const bottom = label.y + label.height;
     const next = {
       ...label,
@@ -355,61 +394,195 @@ export function relabelLayout(input: RelabelInput): {
       x: selfLoop ? label.x : round((a[0] + b[0]) / 2 - size.width / 2),
       y: round(bottom - size.height),
     };
-    const span = selfLoop ? label.width : Math.abs(b[0] - a[0]) - 2 * MESSAGE_LABEL_PAD;
-    spill(
-      edge.id,
-      "label",
-      size,
-      { width: Math.max(span, label.width), height: label.height },
-      `edges.${edge.id}.label`,
-    );
+    spill(edge.id, "label", size, { width: room, height: label.height }, `edges.${edge.id}.label`);
     return { ...edge, label: next };
   }
 
-  /** The list line of a ref marker: its number, its label, and the ref it opens. */
+  /**
+   * How far right the label of a message to itself may reach: up to the next lifeline, inside the
+   * innermost frame around it, and short of the line to a node about it, whose start the layout
+   * placed after the source label. In the last column, no further than its source label.
+   */
+  function selfLoopRight(edge: LaidOutEdge, now: BoardEdge): number {
+    const label = edge.label as NonNullable<LaidOutEdge["label"]>;
+    const lifelines = laidOut.sequence?.lifelines ?? [];
+    const column = lifelines.findIndex((l) => l.participantId === edge.from);
+    const next = column < 0 ? undefined : lifelines[column + 1];
+    if (next === undefined) return label.x + label.width;
+    let right = next.x - MESSAGE_LABEL_PAD;
+    const owner =
+      now.operandId === undefined
+        ? undefined
+        : source.fragments?.find((f) => f.operands.some((o) => o.id === now.operandId));
+    const frame = laidOut.sequence?.fragments.find((f) => f.id === owner?.id);
+    if (frame !== undefined) right = Math.min(right, frame.x + frame.width - FRAGMENT_MESSAGE_PAD);
+    for (const anchor of laidOut.sequence?.anchors ?? []) {
+      const start = anchor.points[0];
+      if (anchor.edgeId === edge.id && start !== undefined) {
+        right = Math.min(right, start[0] - MESSAGE_ANCHOR_GAP);
+      }
+    }
+    return right;
+  }
+
+  /**
+   * The list line of a ref marker: its number, its label, and the ref it opens. Its room is the
+   * width of its frame's whole list. When the label wrapped as an arrow label is leaves the ref
+   * past the list's right edge, or takes more lines than its source, it wraps again to the list
+   * (see `fitMarkerLine`).
+   */
   function relabelMarker(
     edge: LaidOutEdge,
     marker: LaidOutRefMarker,
     now: BoardEdge,
   ): LaidOutRefMarker {
-    const label = now.label ? `${edgeLabelText(now.label)} ` : "";
-    const content = `${marker.number} ${label}→ ${edge.toRef}`;
+    const toRef = edge.toRef as string;
+    const right = listRight.get(marker.screenId) ?? marker.line.x + marker.line.width;
+    const room = Math.max(right - marker.line.x, marker.line.width);
+    let content = markerLineText(marker.number, now.label, toRef);
+    const wrapped = measureText(content, SMALL_FONT_SIZE);
+    if (now.label && (wider(wrapped.width, room) || wrapped.height > marker.line.height)) {
+      const again = fitMarkerLine(marker.number, now.label, toRef, room);
+      if (
+        wider(wrapped.width, room) ||
+        measureText(again, SMALL_FONT_SIZE).height < wrapped.height
+      ) {
+        content = again;
+      }
+    }
     const line = retext(marker.line, content, "left");
     if (line === marker.line) return marker;
-    spill(edge.id, "line", line, marker.line, `edges.${edge.id}.label`);
+    spill(
+      edge.id,
+      "line",
+      line,
+      { width: room, height: marker.line.height },
+      `edges.${edge.id}.label`,
+    );
     return { ...marker, line };
   }
 
+  /**
+   * A fragment's header row (its tag, its label, and the guard of its first operand after them)
+   * and the guards on its dividers. Each text wraps to what is left of the row up to the frame's
+   * right edge, as the layout leaves it; the first guard follows the label when the label's width
+   * changes, so the two never overlap.
+   */
   function relabelFragment(fragment: LaidOutSequenceFragment): LaidOutSequenceFragment {
-    const fragmentsAfter = translated.fragments ?? [];
-    const now = fragmentsAfter.find((f) => f.id === fragment.id);
+    const now = (translated.fragments ?? []).find((f) => f.id === fragment.id);
     if (now === undefined) return fragment;
-    let out = fragment;
-    if (fragment.label !== undefined && now.label !== undefined) {
-      const label = retext(
-        fragment.label,
-        wrapText(now.label, MAX_TEXT_WIDTH, SMALL_FONT_SIZE),
-        "left",
+    const headerOperand = source.fragments?.find((f) => f.id === fragment.id)?.operands[0]?.id;
+    const guardOf = (id: string) => now.operands.find((o) => o.id === id)?.guard;
+    const labelChanged =
+      fragment.label !== undefined &&
+      now.label !== undefined &&
+      fragmentLabelText(now.label) !== fragment.label.text;
+    const guardChanged = (operand: LaidOutSequenceFragment["operands"][number]) => {
+      const guard = guardOf(operand.id);
+      return (
+        operand.guard !== undefined &&
+        guard !== undefined &&
+        operandGuardText(guard) !== operand.guard.text
       );
-      if (label !== fragment.label) {
-        spill(fragment.id, "label", label, fragment.label, `fragments.${fragment.id}.label`);
+    };
+    if (!labelChanged && !fragment.operands.some(guardChanged)) return fragment;
+
+    const right = fragment.x + fragment.width - FRAGMENT_HEADER_GAP;
+    const headerGuard = fragment.operands.find((o) => o.id === headerOperand)?.guard;
+    const headerHeight = Math.max(
+      fragment.tag.height,
+      fragment.label?.height ?? 0,
+      headerGuard?.height ?? 0,
+    );
+    // The first guard follows the label on the header row: the label leaves it as much of the
+    // row as the guard took in the source, or less when the guard is shorter on one line.
+    const headerRaw = headerOperand === undefined ? undefined : guardOf(headerOperand);
+    const reserve =
+      headerGuard === undefined
+        ? 0
+        : FRAGMENT_HEADER_GAP +
+          Math.min(
+            headerGuard.width,
+            headerRaw === undefined
+              ? headerGuard.width
+              : measureText(operandGuardText(headerRaw, Number.POSITIVE_INFINITY), SMALL_FONT_SIZE)
+                  .width,
+          );
+    let out = fragment;
+    let cursor = fragment.tag.x + fragment.tag.width + FRAGMENT_HEADER_GAP;
+    if (fragment.label !== undefined) {
+      let label = fragment.label;
+      if (labelChanged) {
+        const room = Math.max(right - label.x - reserve, label.width);
+        label = retext(
+          label,
+          fragmentLabelText(now.label as string, Math.max(1, Math.floor(room))),
+          "left",
+        );
+        spill(
+          fragment.id,
+          "label",
+          label,
+          { width: room, height: headerHeight },
+          `fragments.${fragment.id}.label`,
+        );
         out = { ...out, label };
       }
+      cursor = label.x + label.width + FRAGMENT_HEADER_GAP;
     }
+    const labelMoved = out.label !== fragment.label;
     const operands = fragment.operands.map((operand) => {
-      const guard = now.operands.find((o) => o.id === operand.id)?.guard;
-      if (operand.guard === undefined || guard === undefined) return operand;
-      const next = retext(
-        operand.guard,
-        wrapText(`[${guard}]`, MAX_TEXT_WIDTH, SMALL_FONT_SIZE),
-        "left",
+      const was = operand.guard;
+      if (was === undefined) return operand;
+      const inHeader = operand.id === headerOperand;
+      const moved = inHeader && labelMoved;
+      if (!moved && !guardChanged(operand)) return operand;
+      const x = moved ? round(cursor) : was.x;
+      const room = right - x;
+      const raw = guardOf(operand.id);
+      // A guard the translation left as it was keeps its lines while they still fit.
+      const keep = raw === undefined || (!guardChanged(operand) && !wider(was.width, room));
+      const text = keep ? was.text : operandGuardText(raw, Math.max(1, Math.floor(room)));
+      const guard = { ...retext(was, text, "left"), x };
+      spill(
+        operand.id,
+        "guard",
+        guard,
+        { width: room, height: inHeader ? headerHeight : was.height },
+        `operands.${operand.id}.guard`,
       );
-      if (next === operand.guard) return operand;
-      spill(operand.id, "guard", next, operand.guard, `operands.${operand.id}.guard`);
-      return { ...operand, guard: next };
+      return { ...operand, guard };
     });
     return { ...out, operands };
   }
+}
+
+/**
+ * A ref marker's list line wrapped to `room`: the label wraps to what the number leaves, and
+ * when its last line has no room left for the ref, the end of that line moves down to a line of
+ * its own, short enough for the ref to follow it.
+ */
+function fitMarkerLine(number: number, label: string, toRef: string, room: number): string {
+  const width = (text: string) => measureText(text, SMALL_FONT_SIZE).width;
+  const ref = width(` → ${toRef}`);
+  const lines = wrapText(
+    label,
+    Math.max(MIN_MARKER_LABEL_WIDTH, Math.floor(room - width(`${number} `))),
+    SMALL_FONT_SIZE,
+  ).split("\n");
+  const last = lines.length - 1;
+  const end = lines[last] as string;
+  if (wider(width(`${last === 0 ? `${number} ` : ""}${end} → ${toRef}`), room)) {
+    const pieces = wrapText(
+      end,
+      Math.max(MIN_MARKER_LABEL_WIDTH, Math.floor(room - ref)),
+      SMALL_FONT_SIZE,
+    ).split("\n");
+    const tail = pieces.at(-1) as string;
+    const head = end.slice(0, end.length - tail.length).trimEnd();
+    if (pieces.length > 1 && end.endsWith(tail) && head !== "") lines.splice(last, 1, head, tail);
+  }
+  return markerLineText(number, lines.join("\n"), toRef, Number.POSITIVE_INFINITY);
 }
 
 /**
