@@ -242,6 +242,12 @@ describe("groundboard export", () => {
     expect(exported.translations.ja.coverage.fresh).toBe(entries.size);
     const index = readJson(path.join(out, "data", "atlas.json"));
     expect(index.languages).toEqual(["ja"]);
+    // The search text carries the translations the board draws.
+    const users = index.boards.find((b: { slug: string }) => b.slug === "web--users");
+    expect(users.search.length).toBeGreaterThan(0);
+    expect(
+      users.search.some((e: { texts?: Record<string, string> }) => e.texts?.ja?.startsWith("カ ")),
+    ).toBe(true);
     // The kana of the translation pick their font file; no file is added for the translation.
     expect(readdirSync(path.join(out, "fonts", "Xiaolai"))).toContain("kana.woff2");
     const plain = await exportAtlas(
@@ -304,10 +310,53 @@ describe("groundboard export", () => {
     const index = readJson(path.join(base, "ja-big-out", "data", "atlas.json"));
     const board = index.boards.find((b: { slug: string }) => b.slug === "web--users");
     expect(board.translations).toBeUndefined();
+    // Its search text keeps the source and drops the translations it no longer draws.
+    expect(board.search.length).toBeGreaterThan(0);
+    expect(board.search.some((e: { texts?: unknown }) => "texts" in e)).toBe(false);
     const places = index.refs.flatMap((r: { definedIn: { slug: string }[] }) => r.definedIn);
     expect(
       places.filter((p: { slug: string; labels?: unknown }) => p.slug === "web--users" && p.labels),
     ).toEqual([]);
+  }, 60_000);
+
+  test("an atlas.json too large with its board text is written without it, with a warning", async () => {
+    const root = path.join(base, "many");
+    const dir = path.join(root, ".groundboard");
+    mkdirSync(dir, { recursive: true });
+    for (let i = 0; i < 60; i++) {
+      writeFileSync(
+        path.join(dir, `note-${String(i).padStart(2, "0")}.board.json`),
+        JSON.stringify({
+          schemaVersion: 1,
+          title: `Note ${i}`,
+          question: `Why ${i}? `.padEnd(300, "q"),
+          nodes: [{ id: "n", kind: "note", label: `Note ${i} `.padEnd(300, "n") }],
+        }),
+      );
+    }
+    const big = path.join(base, "many-big");
+    await exportAtlas({ dir, root, out: big, webRoot }, () => {});
+    const atlasBytes = readFileSync(path.join(big, "data", "atlas.json")).length;
+    const boardBytes = Math.max(
+      ...readdirSync(path.join(big, "data", "boards")).map(
+        (name) => readFileSync(path.join(big, "data", "boards", name)).length,
+      ),
+    );
+    expect(atlasBytes).toBeGreaterThan(boardBytes);
+    expect(readJson(path.join(big, "data", "atlas.json")).boards[0].search.length).toBe(2);
+
+    const warnings: string[] = [];
+    const out = path.join(base, "many-out");
+    await exportAtlas(
+      { dir, root, out, webRoot, maxFileBytes: Math.floor((atlasBytes + boardBytes) / 2) },
+      (line) => warnings.push(line),
+    );
+    const index = readJson(path.join(out, "data", "atlas.json"));
+    expect(index.boards).toHaveLength(60);
+    expect(index.boards.some((b: object) => "search" in b)).toBe(false);
+    expect(warnings.join("")).toContain(
+      "with board text; exported without it, so the palette searches titles only",
+    );
   }, 60_000);
 
   test("an atlas directory that is a symlink out of the root is accepted", async () => {

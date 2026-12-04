@@ -457,30 +457,60 @@ export async function exportAtlas(
   // A board that vanished while exporting is left out of the index too, so no link is dead. A
   // board exported without its translations drawn is listed without them: its title, its ref
   // labels and the coverage of each language then say what the board shows.
+  // Its search text keeps the source and drops the translations, which the board does not show.
   const index = publicAtlas(atlas);
-  const atlasText = JSON.stringify({
-    ...index,
-    boards: index.boards
-      .filter((b) => boards.has(b.slug))
-      .map((b) => {
-        if (!withoutTranslations.has(b.slug)) return b;
-        const { translations: _, ...rest } = b;
-        return rest;
-      }),
-    refs:
-      withoutTranslations.size === 0
-        ? index.refs
-        : index.refs.map((ref) => ({
-            ...ref,
-            definedIn: ref.definedIn.map((place) => {
-              if (!withoutTranslations.has(place.slug)) return place;
-              const { labels: _, ...rest } = place;
-              return rest;
-            }),
-          })),
-    atlasId: atlasIdOf(await realpath(options.root)),
-    exported: stamp,
-  });
+  const atlasId = atlasIdOf(await realpath(options.root));
+  const atlasJson = (withSearch: boolean) =>
+    JSON.stringify({
+      ...index,
+      boards: index.boards
+        .filter((b) => boards.has(b.slug))
+        .map((b) => {
+          const { search, searchTruncated, ...withWarnings } = b;
+          // Without the text, a warning that it was cut no longer applies.
+          const rest =
+            withSearch || !searchTruncated
+              ? withWarnings
+              : {
+                  ...withWarnings,
+                  warnings: withWarnings.warnings.filter(
+                    (w) => !w.includes(": search text cut at "),
+                  ),
+                };
+          const searchPart =
+            !withSearch || search === undefined
+              ? {}
+              : {
+                  search: withoutTranslations.has(b.slug)
+                    ? search.map(({ texts: _, ...entry }) => entry)
+                    : search,
+                  ...(searchTruncated ? { searchTruncated } : {}),
+                };
+          if (!withoutTranslations.has(b.slug)) return { ...rest, ...searchPart };
+          const { translations: _, ...untranslated } = rest;
+          return { ...untranslated, ...searchPart };
+        }),
+      refs:
+        withoutTranslations.size === 0
+          ? index.refs
+          : index.refs.map((ref) => ({
+              ...ref,
+              definedIn: ref.definedIn.map((place) => {
+                if (!withoutTranslations.has(place.slug)) return place;
+                const { labels: _, ...rest } = place;
+                return rest;
+              }),
+            })),
+      atlasId,
+      exported: stamp,
+    });
+  let atlasText = atlasJson(true);
+  if (Buffer.byteLength(atlasText) > maxFileBytes) {
+    atlasText = atlasJson(false);
+    warn(
+      `warning: atlas.json is larger than ${megabytes(maxFileBytes)} with board text; exported without it, so the palette searches titles only\n`,
+    );
+  }
   const html = staticIndexHtml(
     await readFile(path.join(webRoot, "index.html"), "utf8"),
     options.title,

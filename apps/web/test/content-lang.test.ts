@@ -325,6 +325,10 @@ describe("withLibraryTranslations", () => {
     expect(listed?.translations?.ja?.title).toBe("チェックアウト");
     expect(listed?.translations?.ja?.coverage.fresh).toBe(2);
     expect(Object.keys(listed?.translations ?? {})).toEqual(["ja"]);
+    // The search text gains the current translation of the node it belongs to.
+    const ready = listed?.search?.find((e) => e.nodeId === "n-ready");
+    expect(ready?.text.split("\n")[0]).toBe(label);
+    expect(ready?.texts).toEqual({ ja: "カートを確認" });
   });
 
   it("says no language when nothing is translated", async () => {
