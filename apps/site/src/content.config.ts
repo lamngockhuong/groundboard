@@ -2,6 +2,7 @@ import { defineCollection } from "astro:content";
 import { docsLoader, i18nLoader } from "@astrojs/starlight/loaders";
 import { docsSchema, i18nSchema } from "@astrojs/starlight/schema";
 import { z } from "astro/zod";
+import { STEP_IDS } from "./components/landing/hero-board";
 
 // The words of the home page's hero that Starlight's own `hero` has no field for: the fine
 // print under the buttons and the board beside them. The paths and quotes the board shows are
@@ -12,7 +13,7 @@ const landing = z.object({
     title: z.string(),
     question: z.string(),
     stepsLabel: z.string(),
-    steps: z.array(z.object({ id: z.string(), label: z.string() })),
+    steps: z.array(z.object({ id: z.enum(STEP_IDS), label: z.string() })),
     checked: z.string(),
     open: z.object({
       cite: z.string(),

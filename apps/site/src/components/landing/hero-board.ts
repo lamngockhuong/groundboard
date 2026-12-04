@@ -2,6 +2,14 @@
 // shows what it cites, as the viewer's source panel does. Paths and quotes are code and stay
 // the same in every language; the words around them come from the page's frontmatter.
 
+/**
+ * The steps a page may list, in order. Every one but "open" cites code below; "open" is the
+ * board's open question and cites nothing. The page's frontmatter is checked against this list,
+ * so a mistyped id fails the build instead of turning that step into an open question.
+ */
+export const STEP_IDS = ["on-pay", "guard", "post", "open"] as const;
+export type StepId = (typeof STEP_IDS)[number];
+
 export type GroundingState = "ok" | "open";
 
 export interface SourceView {
@@ -19,7 +27,7 @@ export interface BoardStep {
 }
 
 export interface BoardText {
-  steps: { id: string; label: string }[];
+  steps: { id: StepId; label: string }[];
   checked: string;
   open: { cite: string; path: string; quote: string; note: string };
 }
@@ -30,7 +38,7 @@ interface CodeSource {
   quote: string;
 }
 
-const CODE: Record<string, CodeSource> = {
+const CODE: Partial<Record<StepId, CodeSource>> = {
   "on-pay": {
     cite: "Checkout.tsx:11",
     path: "shop-web/src/screens/Checkout.tsx:11-12",
