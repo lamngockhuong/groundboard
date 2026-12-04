@@ -1,0 +1,82 @@
+---
+title: "groundboard: 説明するコードを引用する図"
+description: コードベースについての質問を、編集できる Excalidraw ボードに変えます。ボード上の記述はどれも根拠となるファイルと行を引用し、そのファイルと照合されています。
+template: splash
+head:
+  - tag: title
+    content: "groundboard: 説明するコードを引用する図"
+hero:
+  title: 図が、説明するコードを引用する。
+  tagline: コードベースについて質問してください。AI アシスタントがコードを読み、答えを編集できる Excalidraw ボードとして描きます。groundboard は、ボードを描画する前に、引用された行をすべてファイルと照合します。
+  actions:
+    - text: エディターを開く
+      link: /editor/
+    - text: Claude Code プラグインをインストール
+      link: "#start"
+      variant: secondary
+landing:
+  fine: エディターはサンプルのショップアプリと一緒にブラウザー上で動きます。開いたボードはブラウザーの中にとどまります。
+  board:
+    title: 注文を確定（web）
+    question: 顧客が「支払う」を押すと、何が起きますか？
+    stepsLabel: フローのステップ。選ぶと、そのステップが引用する出典を表示します
+    steps:
+      - id: on-pay
+        label: 顧客が「支払う」を押す
+      - id: guard
+        label: 利用規約に同意済みか？
+      - id: post
+        label: フォームの内容で POST /api/orders
+      - id: open
+        label: 失敗したとき、顧客には何が見えるか？
+    checked: 引用はファイルと一致しています
+    open:
+      cite: "未解決: Frontend"
+      path: 出典はまだありません
+      quote: "このボードは Frontend チームに質問しています。答えとなるコード行はまだありません。"
+      note: Frontend チームへの未解決の質問
+---
+
+import AtlasSection from "../../../components/landing/AtlasSection.astro";
+import HowSection from "../../../components/landing/HowSection.astro";
+import PrivateSection from "../../../components/landing/PrivateSection.astro";
+import StartSection from "../../../components/landing/StartSection.astro";
+import Step from "../../../components/landing/Step.astro";
+import Way from "../../../components/landing/Way.astro";
+
+<HowSection title="ボードができるまで">
+  <Step title="質問する">
+    「カードはオーソリ済みなのに、なぜ決済拒否になることがあるのか？」と、Claude Code や任意の MCP クライアントで尋ねます。
+  </Step>
+  <Step title="アシスタントがコードを読む">
+    ステップ、矢印、原因、未解決の質問でボードを書きます。そのどれにも、根拠となるファイル、行、正確なテキストが付きます。
+  </Step>
+  <Step title="groundboard が照合する">
+    引用はすべて、参照している行と突き合わせます。コードが裏付けない記述は「仕様のみ」または「未解決」と示され、照合済みとして表示されることはありません。
+  </Step>
+  <Step title="読んで、編集する">
+    ボードはレイアウトされ、`.excalidraw` シーンとして描画されます。ステップを選ぶと出典が表示され、コードが変わればボードが古くなったことを知らせます。
+  </Step>
+</HowSection>
+
+<AtlasSection title="アプリ全体の地図">
+  画面アトラスは、すべての画面、エンドポイント、テーブル、バックグラウンドジョブを、互いにリンクするボードに載せます。新しく加わった人は「支払う」ボタンを押し、`POST /orders`、それが書き込む `orders` テーブル、そして起動するレシート送信ジョブへとたどれます。どれにも、それを裏付ける行が付いています。
+
+  コードを読まない人とも共有できます。アトラスを静的サイトとしてエクスポートするか、非公開リンクとして公開してください。
+</AtlasSection>
+
+<StartSection title="はじめる">
+  <Way title="Claude Code で" commands="claude-code">
+    プラグインをインストールして、どのリポジトリについても質問できます。
+  </Way>
+  <Way title="手元のマシンで" commands="machine">
+    リポジトリのボードをビューアーで開きます。Node.js 24 以降が必要です。
+  </Way>
+  <Way title="ブラウザーで" editor>
+    何もインストールせずに `.board.json` や `.excalidraw` ファイルを開けます。
+  </Way>
+</StartSection>
+
+<PrivateSection title="コードはあなたのもの">
+  groundboard が AI モデルを呼び出すことはなく、API キーも要りません。コードを読むのは、あなた自身のアシスタントです。ローカルのビューアーはマシンの外と一切通信せず、このサイトのエディターは開いたボードをブラウザーの中に保持し、何もアップロードしません。
+</PrivateSection>

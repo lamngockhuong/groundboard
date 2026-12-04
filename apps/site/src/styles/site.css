@@ -29,6 +29,19 @@
   color-scheme: light;
 }
 
+/* Japanese pages: the system's Japanese fonts after Inter, never a web font, and lines that
+   break between phrases rather than inside a word. */
+:root:lang(ja) {
+  --sans:
+    Inter, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", Meiryo, "Noto Sans JP",
+    "Noto Sans CJK JP", system-ui, sans-serif;
+  line-break: strict;
+}
+
+:lang(ja) :is(h1, h2, h3) {
+  word-break: auto-phrase;
+}
+
 :root[data-theme="dark"] {
   --ink: #e2e8f0;
   --ink-soft: #cbd5e1;
@@ -228,9 +241,11 @@ p {
   gap: 1rem;
 }
 
-/* Starlight's pickers, kept no taller than the editor button beside them. */
+/* Starlight's pickers, kept no taller than the editor button beside them, and as wide as
+   their longest option so "Tiếng Việt" and "Tự động" are not cut off. */
 .pickers select {
   padding-block: 0.4rem;
+  width: auto;
 }
 
 .top nav a:not(.button) {

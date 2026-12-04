@@ -1,0 +1,9 @@
+{
+  "site.home": "groundboard ホーム",
+  "site.nav": "サイト",
+  "site.getStarted": "はじめる",
+  "site.openEditor": "エディターを開く",
+  "site.license": "groundboard は MIT ライセンスのオープンソースです。",
+  "site.source": "GitHub のソース",
+  "404.text": "ページが見つかりません。URL を確認するか、ホームに戻ってください。"
+}
