@@ -1,6 +1,7 @@
-import { type KeyboardEvent, useEffect, useId, useMemo, useState } from "react";
+import { type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { AtlasIndex } from "../api.ts";
 import { groupSingular, statusLabel } from "../atlas-nav.ts";
+import type { ContentLang } from "../content-lang.ts";
 import { t, tn } from "../i18n.ts";
 import { type PaletteCommand, type PaletteItem, searchPalette } from "../palette.ts";
 import { isNewTabEnter, newTabEnterLabel } from "../shortcuts.ts";
@@ -18,6 +19,12 @@ interface CommandPaletteProps {
   tabs?: boolean;
   /** What the viewer can do from here, besides going somewhere. */
   commands?: readonly PaletteCommand[];
+  /** Typed in when it opens, selected so the first key replaces it. */
+  initialQuery?: string;
+  /** The language the boards are shown in, whose translations are searched too. */
+  contentLang?: ContentLang;
+  /** The atlas board whose `nodes` are listed. */
+  onScreen?: { slug: string };
 }
 
 function ItemText({ item }: { item: PaletteItem }) {
@@ -45,6 +52,27 @@ function ItemText({ item }: { item: PaletteItem }) {
           </span>
         </>
       );
+    case "content": {
+      const { snippet, match } = item.content;
+      return (
+        <>
+          <span className="palette-main">
+            {snippet.slice(0, match[0])}
+            <mark className="palette-mark">{snippet.slice(match[0], match[1])}</mark>
+            {snippet.slice(match[1])}
+          </span>
+          <span className="palette-meta">
+            {item.content.boardTitle}
+            {item.content.nodeId !== undefined ? (
+              <>
+                {" · "}
+                <code>{item.content.nodeId}</code>
+              </>
+            ) : null}
+          </span>
+        </>
+      );
+    }
     case "ref":
       return (
         <>
@@ -67,12 +95,14 @@ const itemKey = (item: PaletteItem) =>
     ? `board:${item.board.slug}`
     : item.type === "node"
       ? `node:${item.node.nodeId}`
-      : item.type === "ref"
-        ? `ref:${item.ref.ref}`
-        : `command:${item.command.id}${item.command.id === "contentLang" ? `:${item.command.lang}` : ""}`;
+      : item.type === "content"
+        ? `content:${item.content.slug}:${item.content.nodeId ?? ""}`
+        : item.type === "ref"
+          ? `ref:${item.ref.ref}`
+          : `command:${item.command.id}${item.command.id === "contentLang" ? `:${item.command.lang}` : ""}`;
 
 /**
- * Jump to a board, a node of the board on screen, or a ref, or run a command. A modal dialog whose input is a
+ * Jump to a board, a node of the board on screen, a text on any board, or a ref, or run a command. A modal dialog whose input is a
  * combobox over one listbox of results; arrows move, Enter opens, Esc closes.
  */
 export function CommandPalette({
@@ -82,13 +112,25 @@ export function CommandPalette({
   onClose,
   tabs = false,
   commands = [],
+  initialQuery = "",
+  contentLang = "source",
+  onScreen,
 }: CommandPaletteProps) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [active, setActive] = useState(0);
   const baseId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const screenSlug = onScreen?.slug;
   const groups = useMemo(
-    () => searchPalette(query, { atlas, nodes, commands }),
-    [query, atlas, nodes, commands],
+    () =>
+      searchPalette(query, {
+        atlas,
+        nodes,
+        commands,
+        contentLang,
+        ...(screenSlug !== undefined ? { onScreen: { slug: screenSlug } } : {}),
+      }),
+    [query, atlas, nodes, commands, contentLang, screenSlug],
   );
   const flat = groups.flatMap((g) => g.items);
   const current = Math.min(active, Math.max(0, flat.length - 1));
@@ -97,6 +139,18 @@ export function CommandPalette({
   useEffect(() => {
     document.getElementById(optionId(current))?.scrollIntoView({ block: "nearest" });
   });
+
+  // The query it opened with is selected, so typing replaces it and an arrow key keeps it.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when the palette opens.
+  useEffect(() => {
+    if (initialQuery === "") return;
+    // After the dialog opens and focuses the input, which runs after this effect.
+    const frame = requestAnimationFrame(() => {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
 
   const choose = (item: PaletteItem | undefined, newTab = false) => {
     if (!item) return;
@@ -133,6 +187,7 @@ export function CommandPalette({
         <div className="palette-input">
           <Icon name="search" size={18} />
           <input
+            ref={inputRef}
             type="text"
             role="combobox"
             aria-expanded={flat.length > 0}

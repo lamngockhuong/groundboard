@@ -1,6 +1,7 @@
 import {
   boardClaims,
   boardKindOf,
+  boardSearchEntries,
   countGrounding,
   isCheckable,
   isSequenceBoard,
@@ -8,6 +9,7 @@ import {
   type NodeKind,
   parseBoard,
   parseTranslation,
+  type ResolvedTranslation,
   refProblems,
   refsOf,
   resolveTranslation,
@@ -109,6 +111,7 @@ export function buildLibraryIndex(entries: readonly LibraryEntry[]): AtlasIndex 
     }
     const claims = boardClaims(board);
     const specOnly = claims.filter((c) => c.grounding === "spec").map((c) => c.path);
+    const search = boardSearchEntries(board).entries;
     boards.push({
       ...EMPTY,
       slug,
@@ -124,6 +127,7 @@ export function buildLibraryIndex(entries: readonly LibraryEntry[]): AtlasIndex 
       specOnly: specOnly.slice(0, MAX_SPEC_ONLY_PATHS),
       specOnlyTruncated: specOnly.length > MAX_SPEC_ONLY_PATHS,
       warnings: lintBoardText(board),
+      ...(search.length > 0 ? { search } : {}),
     });
     kinds.set(slug, boardKindOf(board));
     const { defined, used } = refsOf(board);
@@ -176,7 +180,7 @@ export function buildLibraryIndex(entries: readonly LibraryEntry[]): AtlasIndex 
 /**
  * The index with what the stored translations give it, as the server's atlas lists them: each
  * board's languages with its counts and its title where current, each ref's label in a language,
- * and every language some board has. A translation that does not parse, or whose `lang` differs
+ * the board's search text with its current translations, and every language some board has. A translation that does not parse, or whose `lang` differs
  * from the language it was stored under, is left out. Apart from `buildLibraryIndex`, because
  * comparing a translation with its board hashes the board's text, which the browser does
  * asynchronously.
@@ -189,16 +193,20 @@ export async function withLibraryTranslations(
   const byBoard = new Map<string, NonNullable<AtlasBoard["translations"]>>();
   /** A node's label in each language, by `<slug> <node id>`. */
   const labels = new Map<string, Record<string, string>>();
+  /** Each translated board's search entries, with the translations, by slug. */
+  const searches = new Map<string, NonNullable<AtlasBoard["search"]>>();
   for (const entry of entries) {
     if (entry.input.type !== "board" || !entry.translations) continue;
     const parsed = parseBoard(entry.input.board);
     if (!parsed.ok) continue;
     const board = parsed.value;
     const translations: NonNullable<AtlasBoard["translations"]> = {};
+    const resolvedList: Array<{ lang: string; resolved: ResolvedTranslation }> = [];
     for (const [lang, value] of Object.entries(entry.translations)) {
       const translation = parseTranslation(value);
       if (!isLangCode(lang) || !translation.ok || translation.value.lang !== lang) continue;
       const resolved = await resolveTranslation(board, translation.value);
+      resolvedList.push({ lang, resolved });
       languages.add(lang);
       translations[lang] = {
         ...(resolved.states["board.title"] === "fresh"
@@ -214,13 +222,22 @@ export async function withLibraryTranslations(
       }
     }
     if (Object.keys(translations).length > 0) byBoard.set(entry.slug, translations);
+    if (resolvedList.length > 0) {
+      const search = boardSearchEntries(board, resolvedList).entries;
+      if (search.length > 0) searches.set(entry.slug, search);
+    }
   }
   if (languages.size === 0) return { ...index, languages: [] };
   return {
     ...index,
     boards: index.boards.map((b) => {
       const translations = byBoard.get(b.slug);
-      return translations ? { ...b, translations } : b;
+      const search = searches.get(b.slug);
+      return {
+        ...b,
+        ...(translations ? { translations } : {}),
+        ...(search ? { search } : {}),
+      };
     }),
     refs: index.refs.map((ref) => ({
       ...ref,

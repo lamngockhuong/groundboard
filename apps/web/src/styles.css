@@ -3018,6 +3018,15 @@ dialog::backdrop {
   text-overflow: ellipsis;
 }
 
+/* The match in a content result: bold and underlined, so it shows without relying on colour. */
+.palette-mark {
+  background: none;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline 2px var(--accent);
+  text-underline-offset: 2px;
+}
+
 .palette-meta {
   overflow: hidden;
   color: var(--muted);

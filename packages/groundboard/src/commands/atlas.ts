@@ -1,6 +1,12 @@
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { type AtlasIndex, type AtlasRequire, atlasHasProblems, buildAtlas } from "../atlas.ts";
+import {
+  type AtlasIndex,
+  type AtlasRequire,
+  atlasHasProblems,
+  buildAtlas,
+  withoutSearch,
+} from "../atlas.ts";
 import {
   confineAtlasDirectory,
   confineDirectory,
@@ -162,7 +168,7 @@ export async function atlasCommand(args: string[], io: CliIO): Promise<number> {
     throw new CliError(EXIT.io, `cannot read the atlas directory: ${code}`);
   }
   const problems = atlasHasProblems(atlas);
-  if (values.json) io.stdout(`${JSON.stringify(atlas, null, 2)}\n`);
+  if (values.json) io.stdout(`${JSON.stringify(withoutSearch(atlas), null, 2)}\n`);
   else if (problems) io.stderr(report(atlas));
   else io.stdout(report(atlas));
   return problems ? EXIT.invalid : EXIT.ok;

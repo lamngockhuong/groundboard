@@ -159,8 +159,9 @@ export const ja: Messages = {
 
   "palette.boards": "ボード",
   "palette.nodes": "このボードのノード",
+  "palette.content": "ボード上のテキスト",
   "palette.refs": "参照",
-  "palette.placeholder": "ボード・ノード・参照へ移動",
+  "palette.placeholder": "ボード・ノード・参照へ移動、またはボードのテキストを検索",
   "palette.placeholderNodes": "ノードへ移動",
   "palette.results": "結果",
   "palette.nothing": "このボードには検索できるものがありません。",

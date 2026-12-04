@@ -271,6 +271,82 @@ describe("atlas payload of the spec-stage fixture", () => {
   });
 });
 
+describe("search text", () => {
+  const board = (search: unknown) => ({ slug: "a", title: "A", search });
+
+  it("reads an index without search text, leaving the board without the field", () => {
+    const atlas = toAtlas({ boards: [{ slug: "a", title: "A" }], refs: [] });
+    expect(atlas?.boards[0]).not.toHaveProperty("search");
+  });
+
+  it("keeps well-formed entries and drops malformed ones", () => {
+    const atlas = toAtlas({
+      boards: [
+        board([
+          { text: "Which tables?" },
+          {
+            nodeId: "orders",
+            text: "orders\ncancel_reason",
+            texts: { vi: "đơn hàng", "x y": "?" },
+          },
+          { nodeId: "bad id!", text: "dropped" },
+          { nodeId: 3, text: "dropped" },
+          { nodeId: "n" },
+          { nodeId: "n", text: "   " },
+          "text",
+        ]),
+      ],
+      refs: [],
+    });
+    expect(atlas?.boards[0]?.search).toEqual([
+      { text: "Which tables?" },
+      { nodeId: "orders", text: "orders\ncancel_reason", texts: { vi: "đơn hàng" } },
+    ]);
+  });
+
+  it("drops a search that is not a list, or holds no valid entry", () => {
+    const atlas = toAtlas({ boards: [board({ text: "x" }), board([{ nodeId: "n" }])], refs: [] });
+    expect(atlas?.boards.every((b) => !("search" in b))).toBe(true);
+  });
+
+  it("keeps one entry per place, and at most as many languages as a board is drawn in", () => {
+    const texts = Object.fromEntries(
+      ["de", "en", "es", "fr", "it", "ja", "ko", "pt", "vi"].map((l) => [l, l]),
+    );
+    const atlas = toAtlas({
+      boards: [
+        board([
+          { nodeId: "n", text: "first", texts },
+          { nodeId: "n", text: "again" },
+        ]),
+      ],
+      refs: [],
+    });
+    expect(atlas?.boards[0]?.search?.map((e) => e.text)).toEqual(["first"]);
+    expect(Object.keys(atlas?.boards[0]?.search?.[0]?.texts ?? {})).toHaveLength(8);
+  });
+
+  it("keeps each language's text within the index's bound", () => {
+    const long = "x".repeat(20_000);
+    const atlas = toAtlas({
+      boards: [
+        board([
+          { nodeId: "a", text: "a", texts: { vi: long } },
+          { nodeId: "b", text: "b", texts: { vi: long } },
+        ]),
+      ],
+      refs: [],
+    });
+    const vi = (atlas?.boards[0]?.search ?? []).map((e) => e.texts?.vi?.length ?? 0);
+    expect(vi.reduce((sum, n) => sum + n, 0)).toBe(32_000);
+  });
+
+  it("cuts a hand-edited text to the index's bound", () => {
+    const atlas = toAtlas({ boards: [board([{ text: "x".repeat(40_000) }])], refs: [] });
+    expect(atlas?.boards[0]?.search?.[0]?.text.length).toBe(32_000);
+  });
+});
+
 describe("needsFlow", () => {
   it("keeps needsFlow only when it is true", () => {
     const index = toAtlas({

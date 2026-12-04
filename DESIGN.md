@@ -484,7 +484,16 @@ step, each fragment with the first message of its operand.
 Ctrl K (Cmd K on macOS) opens it from anywhere, the canvas included, where it takes the key
 before Excalidraw's "add link". A modal dialog, 40rem wide, 12vh from the top: a borderless
 combobox input with an accent underline, then one listbox in groups (Boards, Nodes on this
-board, Refs, Commands), at most 8 results each, prefix matches first. Commands come last, so
+board, Text on the boards, Refs, Commands), at most 8 results each, prefix matches first. Every
+group ignores case and Latin accents ("dang nhap" finds "Đăng nhập"); kana keep their voiced
+marks. Text on the boards searches every board's labels, details, notes, columns, endpoint
+paths, guards and job triggers once the query has two characters, in the language shown and as
+written; a result is the matching line as written, cut to about 80 characters with "…", the
+match in bold with an indigo underline (never colour alone), and below it the board's title and
+the node id. Enter opens that board with the node (or message) selected; a node the Nodes group
+already lists is not repeated. An index written before boards carried their text has no such
+group. "Search everything" in the sidebar opens the palette with the filter's text typed in and
+selected; Ctrl K opens it empty. Commands come last, so
 Enter on an empty query still opens the first board; the one command, "Open the board on
 screen beside it", shows where two panes fit and the atlas has more than one board. The active option has an indigo
 wash and a 3px indigo bar. A board pasted under an atlas leaves only the nodes group. Enter

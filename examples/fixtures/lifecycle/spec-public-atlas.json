@@ -16,7 +16,24 @@
         "none": 0
       },
       "specOnly": ["nodes[0]", "nodes[1]", "nodes[2]", "edges[0]", "edges[1]"],
-      "specOnlyTruncated": false
+      "specOnlyTruncated": false,
+      "search": [
+        {
+          "text": "Which screens does the signup flow have, and how does a visitor move between them?"
+        },
+        {
+          "nodeId": "signup",
+          "text": "Sign up\nweb:signup\nCreate account"
+        },
+        {
+          "nodeId": "verify-email",
+          "text": "Verify email\nweb:verify-email\nVerify"
+        },
+        {
+          "nodeId": "welcome",
+          "text": "Welcome\nweb:welcome"
+        }
+      ]
     },
     {
       "slug": "web--signup",
@@ -34,7 +51,44 @@
         "none": 1
       },
       "specOnly": ["nodes[0]", "nodes[3]", "nodes[4]", "nodes[5]", "nodes[6]", "edges[0]"],
-      "specOnlyTruncated": false
+      "specOnlyTruncated": false,
+      "search": [
+        {
+          "text": "What is on the sign up screen and what does each control do?"
+        },
+        {
+          "nodeId": "signup",
+          "text": "Sign up\nweb:signup"
+        },
+        {
+          "nodeId": "title",
+          "text": "Create your account"
+        },
+        {
+          "nodeId": "form",
+          "text": "Signup form"
+        },
+        {
+          "nodeId": "display-name",
+          "text": "Display name\nStores the name shown on the account\nweb:signup/display-name"
+        },
+        {
+          "nodeId": "email",
+          "text": "Email\nStores the address the code is sent to\nweb:signup/email"
+        },
+        {
+          "nodeId": "password",
+          "text": "Password\nStores a password of at least 12 characters\nweb:signup/password"
+        },
+        {
+          "nodeId": "create-account",
+          "text": "Create account\nSubmits the form and opens the Verify email screen\nweb:signup/create-account"
+        },
+        {
+          "nodeId": "sign-in",
+          "text": "Sign in\nDrawn on the mockup but not described in the requirements (client)\nweb:signup/sign-in"
+        }
+      ]
     }
   ],
   "refs": [

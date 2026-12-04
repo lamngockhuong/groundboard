@@ -133,6 +133,15 @@ describe("buildLibraryIndex", () => {
       { slug: "drawing", title: "drawing.excalidraw", kind: "flow", status: "ok" },
     ]);
     expect(index.boards[0]?.issues.length).toBeGreaterThan(0);
+    expect(index.boards.some((b) => "search" in b)).toBe(false);
+  });
+
+  it("carries a valid board's searchable text, as the server's atlas does", () => {
+    const index = buildLibraryIndex([entry("checkout-flow", { type: "board", board: board() })]);
+    const search = index.boards[0]?.search ?? [];
+    expect(search.length).toBeGreaterThan(1);
+    expect(search[0]?.nodeId).toBeUndefined();
+    expect(search.find((e) => e.nodeId === "n-ready")?.text).toContain("Check the cart is ready");
   });
 });
 

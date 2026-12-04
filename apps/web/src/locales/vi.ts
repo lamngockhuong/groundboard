@@ -160,8 +160,9 @@ export const vi: Messages = {
 
   "palette.boards": "Board",
   "palette.nodes": "Node trên board này",
+  "palette.content": "Chữ trên các board",
   "palette.refs": "Ref",
-  "palette.placeholder": "Đi tới board, node hoặc ref",
+  "palette.placeholder": "Đi tới board, node hoặc ref, hoặc tìm chữ trên các board",
   "palette.placeholderNodes": "Đi tới node",
   "palette.results": "Kết quả",
   "palette.nothing": "Board này không có gì để tìm.",

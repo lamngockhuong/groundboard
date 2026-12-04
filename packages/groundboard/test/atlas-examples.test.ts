@@ -6,6 +6,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import {
   type Board,
+  boardSearchEntries,
   EDGE_KINDS,
   ELEMENT_ROLES,
   lintBoardText,
@@ -103,6 +104,25 @@ describe("examples/fixtures/.groundboard", () => {
     const atlas = await buildAtlas(atlasDir, fixtures);
     expect(atlas.problems).toEqual([]);
     expect(atlas.boards.map((b) => b.status)).toEqual(names.map(() => "ok"));
+  });
+
+  test("every board carries search text, none of it cut, with the translations it has", async () => {
+    const atlas = await buildAtlas(atlasDir, fixtures);
+    for (const board of atlas.boards) {
+      expect(board.search?.length, board.slug).toBeGreaterThan(0);
+      expect(board.searchTruncated, board.slug).toBeUndefined();
+    }
+    const orders = atlas.boards.find((b) => b.slug === "api--orders");
+    expect(orders?.search?.some((e) => e.texts?.ja !== undefined)).toBe(true);
+    // The boards at the top of examples/ stay whole too.
+    const top = path.resolve(fixtures, "..");
+    for (const name of readdirSync(top).filter((n) => n.endsWith(".board.json"))) {
+      const parsed = parseBoard(JSON.parse(readFileSync(path.join(top, name), "utf8")));
+      if (!parsed.ok) throw new Error(name);
+      const { entries, truncated } = boardSearchEntries(parsed.value);
+      expect(truncated, name).toBe(false);
+      expect(entries.length, name).toBeGreaterThan(0);
+    }
   });
 
   test("shows every kind of node, edge, source, element role and job trigger", () => {

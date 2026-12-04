@@ -167,8 +167,9 @@ export const en = {
   // Command palette
   "palette.boards": "Boards",
   "palette.nodes": "Nodes on this board",
+  "palette.content": "Text on the boards",
   "palette.refs": "Refs",
-  "palette.placeholder": "Jump to a board, node or ref",
+  "palette.placeholder": "Jump to a board, node or ref, or search the boards' text",
   "palette.placeholderNodes": "Jump to a node",
   "palette.results": "Results",
   "palette.nothing": "Nothing to search on this board.",

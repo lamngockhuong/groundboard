@@ -60,7 +60,8 @@ interface SidebarProps {
   onHome: () => void;
   /** Opens a local board file; absent on an exported page, which has no server to render it. */
   onOpenFile?: () => void;
-  onOpenPalette: () => void;
+  /** Opens the palette, with `query` already typed in when given. */
+  onOpenPalette: (query?: string) => void;
   /** A board link was followed; the drawer closes. */
   onNavigate?: () => void;
   /** Removes a board from the list kept in this browser; absent when the list is not editable. */
@@ -235,7 +236,7 @@ export function Sidebar({
         <button
           type="button"
           className="ghost icon-button"
-          onClick={onOpenPalette}
+          onClick={() => onOpenPalette()}
           aria-label={t("common.searchAll")}
           title={t("sidebar.searchShortcut", { key: paletteKeyLabel() })}
         >
@@ -313,7 +314,12 @@ export function Sidebar({
         </span>
       </div>
 
-      <button type="button" className="secondary palette-button" onClick={onOpenPalette}>
+      {/* Takes what the filter holds along, so a name filter becomes a search of every board's text. */}
+      <button
+        type="button"
+        className="secondary palette-button"
+        onClick={() => onOpenPalette(query.trim() || undefined)}
+      >
         <Icon name="search" />
         <span>{t("sidebar.searchEverything")}</span>
         <span className="kbd" aria-hidden="true">

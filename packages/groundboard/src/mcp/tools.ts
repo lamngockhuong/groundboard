@@ -1,7 +1,7 @@
 import { boardClaims, boardJsonSchema, countGrounding, type Issue } from "@groundboard/schema";
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
-import { atlasHasProblems, buildAtlas } from "../atlas.ts";
+import { atlasHasProblems, buildAtlas, withoutSearch } from "../atlas.ts";
 import { IR_GUIDE } from "../ir-guide.ts";
 import {
   type RenderBoardOptions,
@@ -289,7 +289,7 @@ export function registerTools(
       const summary = clean
         ? `The atlas is clean: ${atlas.boards.length} board(s), ${atlas.refs.length} ref(s).`
         : "The atlas has problems to fix.";
-      const data = { ok: clean, ...atlas };
+      const data = { ok: clean, ...withoutSearch(atlas) };
       const text = `${summary}\n${lines.join("\n")}`;
       return clean ? ok(data, text) : failed(data, text);
     },
