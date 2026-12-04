@@ -4,10 +4,17 @@
 // beside this site at /editor/ in every language, so its link is absolute.
 import LanguageSelect from "@astrojs/starlight/components/LanguageSelect.astro";
 import ThemeSelect from "@astrojs/starlight/components/ThemeSelect.astro";
+import { locales } from "../../locales.mjs";
 
 const { locale } = Astro.locals.starlightRoute;
 const home = locale ? `/${locale}/` : "/";
 const t = Astro.locals.t;
+// Each language in the picker is written in that language ("日本語" on the Vietnamese page), so
+// screen readers need its lang to pronounce it, which Starlight's picker cannot set per option.
+// An option's value is a path whose first segment is its locale ("" for the root locale).
+const langs = Object.fromEntries(
+  Object.entries(locales).map(([code, { lang }]) => [code === "root" ? "" : code, lang]),
+);
 ---
 
 <div class="top">
@@ -23,9 +30,20 @@ const t = Astro.locals.t;
       <a href="https://github.com/lamngockhuong/groundboard">GitHub</a>
       <a class="button" href="/editor/">{t("site.openEditor")}</a>
     </nav>
-    <div class="pickers">
+    <div class="pickers" data-langs={JSON.stringify(langs)}>
       <LanguageSelect />
       <ThemeSelect />
     </div>
   </div>
 </div>
+
+<script>
+  for (const pickers of document.querySelectorAll<HTMLElement>(".pickers[data-langs]")) {
+    const langs: Record<string, string> = JSON.parse(pickers.dataset.langs ?? "{}");
+    for (const option of pickers.querySelectorAll("starlight-lang-select option")) {
+      if (!(option instanceof HTMLOptionElement)) continue;
+      const segment = option.value.split("/")[1] ?? "";
+      option.lang = langs[segment] ?? langs[""] ?? "";
+    }
+  }
+</script>

@@ -1,6 +1,7 @@
 // @ts-check
 import starlight from "@astrojs/starlight";
 import { defineConfig } from "astro/config";
+import { locales } from "./src/locales.mjs";
 
 // The project site: the home page at the root in English, with Vietnamese and Japanese
 // translations under /vi/ and /ja/. The hosted editor is deployed beside it under /editor/
@@ -12,11 +13,7 @@ export default defineConfig({
     starlight({
       title: "groundboard",
       defaultLocale: "root",
-      locales: {
-        root: { label: "English", lang: "en" },
-        vi: { label: "Tiếng Việt", lang: "vi" },
-        ja: { label: "日本語", lang: "ja" },
-      },
+      locales,
       favicon: "/favicon.svg",
       pagefind: false,
       // The /docs/ pages to come (src/content/docs/docs/, vi/docs/, ja/docs/) fill this group.
