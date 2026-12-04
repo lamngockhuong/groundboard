@@ -143,7 +143,9 @@ npx groundboard serve --atlas          # http://127.0.0.1:8787
 ```
 
 The viewer lists the boards in a sidebar, and Ctrl K (Cmd K) jumps to a board, a node of the open
-board or a ref. Selecting an element or an arrow shows its sources and every board where its ref
+board or a ref, or finds any text on any board (a label, a note, a column, an endpoint's path),
+in the language shown and as written, ignoring case and accents; "Search everything" in the
+sidebar opens it with what the filter holds. Selecting an element or an arrow shows its sources and every board where its ref
 appears, and double-clicking the tag or line of a link to another screen opens that screen's
 board; a link to `#/board/<name>?node=<id>` opens that board with that node selected. A board
 whose code changed is still shown, marked stale, with a warning on each citation that changed. `serve` reads no files
