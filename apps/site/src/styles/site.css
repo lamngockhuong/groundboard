@@ -30,16 +30,12 @@
 }
 
 /* Japanese pages: the system's Japanese fonts after Inter, never a web font, and lines that
-   break between phrases rather than inside a word. */
+   break between phrases rather than inside a word (headings: below, after the heading rules). */
 :root:lang(ja) {
   --sans:
     Inter, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", Meiryo, "Noto Sans JP",
     "Noto Sans CJK JP", system-ui, sans-serif;
   line-break: strict;
-}
-
-:lang(ja) :is(h1, h2, h3) {
-  word-break: auto-phrase;
 }
 
 :root[data-theme="dark"] {
@@ -61,62 +57,67 @@
   color-scheme: dark;
 }
 
-body {
+/* The home page's own typography. It is scoped to pages with a hero, so the docs to come keep
+   Starlight's; :where() adds no specificity, so each section's own rules still win over these. */
+
+:where(:root[data-has-hero]) body {
   margin: 0;
   background: var(--surface);
   color: var(--ink);
   font: 400 1rem / 1.55 var(--sans);
 }
 
-a {
+:where(:root[data-has-hero]) a {
   color: inherit;
   text-underline-offset: 0.2em;
 }
 
+/* The focus ring is the same on every page, the header's links included. */
 :focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
   border-radius: 4px;
 }
 
-code,
-pre {
+:where(:root[data-has-hero]) :is(code, pre) {
   font-family: var(--mono);
   font-size: 0.875em;
 }
 
-:not(pre) > code {
+:where(:root[data-has-hero]) :not(pre) > code {
   background: var(--surface-2);
   border: 1px solid var(--line);
   border-radius: 4px;
   padding: 0 0.25em;
 }
 
-pre {
+:where(:root[data-has-hero]) pre {
   margin: 0;
   overflow-x: auto;
   white-space: pre;
 }
 
-h1,
-h2,
-h3 {
+:where(:root[data-has-hero]) :is(h1, h2, h3) {
   margin: 0;
   line-height: 1.2;
   letter-spacing: -0.01em;
   text-wrap: balance;
 }
 
-h2 {
+:where(:root[data-has-hero]) h2 {
   font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2rem);
 }
 
-h3 {
+:where(:root[data-has-hero]) h3 {
   font-size: 1.05rem;
 }
 
-p {
+:where(:root[data-has-hero]) p {
   margin: 0;
+}
+
+:lang(ja) :is(h1, h2, h3) {
+  word-break: auto-phrase;
 }
 
 .button {
@@ -150,7 +151,8 @@ p {
 
 /* Starlight's frame on the home page: its header scrolls with the page instead of staying
    fixed, and the content panel gives the sections the full width they had before. Pages
-   without a hero, such as the docs to come, keep Starlight's layout. */
+   without a hero, such as the docs to come, keep Starlight's layout and typography; the
+   header, its pickers and the buttons are the same on every page. */
 
 :root[data-has-hero] {
   --sl-main-pad: 0;
