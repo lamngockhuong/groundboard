@@ -1,0 +1,23 @@
+---
+// The screen atlas: the page's paragraphs beside the skill commands, which are the same in
+// every language.
+interface Props {
+  title: string;
+}
+
+const { title } = Astro.props;
+const commands = `/groundboard:atlas web
+/groundboard:screen web:checkout <figma-url>
+/groundboard:api orders
+/groundboard:db
+/groundboard:batch
+/groundboard:publish`;
+---
+
+<section class="section atlas not-content" aria-labelledby="atlas-title">
+  <div>
+    <h2 id="atlas-title">{title}</h2>
+    <slot />
+  </div>
+  <pre class="terminal"><code>{commands}</code></pre>
+</section>

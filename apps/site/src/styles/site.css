@@ -1,6 +1,9 @@
 /* groundboard's home page. Tokens follow DESIGN.md: cool slate neutrals, colour spent on
    grounding (checked, spec only, unresolved), monospace for anything quoted from code. The
-   indigo accent is provisional, so the page leads with ink rather than building on it. */
+   indigo accent is provisional, so the page leads with ink rather than building on it.
+   Starlight sets data-theme on <html> before the first paint, from the theme picker or, by
+   default, from the system; theme.css hands these tokens to Starlight's own variables. These
+   rules stay outside Starlight's cascade layer, so they win over its defaults. */
 
 :root {
   --ink: #0f172a;
@@ -26,35 +29,23 @@
   color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --ink: #e2e8f0;
-    --ink-soft: #cbd5e1;
-    --muted: #94a3b8;
-    --line: #1e293b;
-    --line-strong: #334155;
-    --surface: #0b1120;
-    --surface-2: #0f172a;
-    --panel: #111827;
-    --on-ink: #0b1120;
-    --ok: #4ade80;
-    --ok-soft: rgb(74 222 128 / 0.12);
-    --open: #fbbf24;
-    --open-soft: rgb(251 191 36 / 0.12);
-    --grid: rgb(226 232 240 / 0.05);
-    --focus: #818cf8;
-    color-scheme: dark;
-  }
-}
-
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
-
-html {
-  -webkit-text-size-adjust: 100%;
+:root[data-theme="dark"] {
+  --ink: #e2e8f0;
+  --ink-soft: #cbd5e1;
+  --muted: #94a3b8;
+  --line: #1e293b;
+  --line-strong: #334155;
+  --surface: #0b1120;
+  --surface-2: #0f172a;
+  --panel: #111827;
+  --on-ink: #0b1120;
+  --ok: #4ade80;
+  --ok-soft: rgb(74 222 128 / 0.12);
+  --open: #fbbf24;
+  --open-soft: rgb(251 191 36 / 0.12);
+  --grid: rgb(226 232 240 / 0.05);
+  --focus: #818cf8;
+  color-scheme: dark;
 }
 
 body {
@@ -115,21 +106,6 @@ p {
   margin: 0;
 }
 
-.skip {
-  position: absolute;
-  left: 1rem;
-  top: -3rem;
-  background: var(--ink);
-  color: var(--on-ink);
-  padding: 0.5rem 0.75rem;
-  border-radius: 6px;
-  z-index: 10;
-}
-
-.skip:focus {
-  top: 1rem;
-}
-
 .button {
   display: inline-flex;
   align-items: center;
@@ -159,11 +135,49 @@ p {
   background: var(--surface-2);
 }
 
+/* Starlight's frame on the home page: its header scrolls with the page instead of staying
+   fixed, and the content panel gives the sections the full width they had before. Pages
+   without a hero, such as the docs to come, keep Starlight's layout. */
+
+:root[data-has-hero] {
+  --sl-main-pad: 0;
+  scroll-padding-top: 0;
+}
+
+:root[data-has-hero] body {
+  -webkit-font-smoothing: auto;
+}
+
+:root[data-has-hero] .page > .header {
+  position: static;
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+:root[data-has-hero] .main-frame {
+  padding-top: 0;
+}
+
+:root[data-has-hero] .content-panel {
+  padding: 0;
+}
+
+:root[data-has-hero] .sl-container {
+  max-width: none;
+}
+
+:root[data-has-hero] .sl-container > * + *,
+:root[data-has-hero] .sl-markdown-content > * + * {
+  margin-top: 0;
+}
+
 /* Header and footer */
 
 .top,
 .bottom,
-main > section {
+.section {
   width: min(72rem, 100% - 2rem);
   margin-inline: auto;
 }
@@ -192,11 +206,31 @@ main > section {
   stroke-linejoin: round;
 }
 
-.top nav {
+.top-end,
+.top nav,
+.pickers {
   display: flex;
   align-items: center;
   gap: 1.25rem;
+}
+
+.top-end {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  row-gap: 0.5rem;
+}
+
+.top nav {
   font-size: 0.95rem;
+}
+
+.pickers {
+  gap: 1rem;
+}
+
+/* Starlight's pickers, kept no taller than the editor button beside them. */
+.pickers select {
+  padding-block: 0.4rem;
 }
 
 .top nav a:not(.button) {
@@ -222,11 +256,11 @@ main > section {
 
 /* Sections */
 
-main > section {
+.section {
   padding-block: clamp(3rem, 2rem + 4vw, 5.5rem);
 }
 
-main > section + section {
+.section:not(.hero) {
   border-top: 1px solid var(--line);
 }
 
@@ -518,6 +552,21 @@ main > section + section {
 }
 
 @media (max-width: 560px) {
+  /* The brand and the editor button stay on the first row, as before; the pickers take a
+     second row of their own. */
+  .top {
+    flex-wrap: wrap;
+    row-gap: 0.5rem;
+  }
+
+  .top-end {
+    display: contents;
+  }
+
+  .pickers {
+    flex-basis: 100%;
+  }
+
   .top nav a:not(.button) {
     display: none;
   }

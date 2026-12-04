@@ -1,0 +1,31 @@
+---
+// Replaces Starlight's header with the home page's own: the brand, the site links and the
+// button to the hosted editor, then Starlight's language and theme pickers. The editor sits
+// beside this site at /editor/ in every language, so its link is absolute.
+import LanguageSelect from "@astrojs/starlight/components/LanguageSelect.astro";
+import ThemeSelect from "@astrojs/starlight/components/ThemeSelect.astro";
+
+const { locale } = Astro.locals.starlightRoute;
+const home = locale ? `/${locale}/` : "/";
+const t = Astro.locals.t;
+---
+
+<div class="top">
+  <a class="brand" href={home} aria-label={t("site.home")}>
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+      <path d="M4 5h7v6H4zM13 13h7v6h-7zM7.5 11v4.5H13M16.5 13V8.5H11"></path>
+    </svg>
+    groundboard
+  </a>
+  <div class="top-end">
+    <nav aria-label={t("site.nav")}>
+      <a href={`${home}#start`}>{t("site.getStarted")}</a>
+      <a href="https://github.com/lamngockhuong/groundboard">GitHub</a>
+      <a class="button" href="/editor/">{t("site.openEditor")}</a>
+    </nav>
+    <div class="pickers">
+      <LanguageSelect />
+      <ThemeSelect />
+    </div>
+  </div>
+</div>

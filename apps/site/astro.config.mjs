@@ -23,6 +23,14 @@ export default defineConfig({
         { icon: "github", label: "GitHub", href: "https://github.com/lamngockhuong/groundboard" },
       ],
       head: [{ tag: "meta", attrs: { name: "referrer", content: "no-referrer" } }],
+      // The home page keeps its own design (DESIGN.md): its header, hero and footer replace
+      // Starlight's, and its tokens become Starlight's colours.
+      components: {
+        Header: "./src/components/starlight/Header.astro",
+        Hero: "./src/components/starlight/Hero.astro",
+        Footer: "./src/components/starlight/Footer.astro",
+      },
+      customCss: ["./src/styles/site.css", "./src/styles/theme.css"],
     }),
   ],
 });

@@ -1,0 +1,13 @@
+---
+// "How a board is made": a real sequence, so its steps are numbered. Each <Step> is one item.
+interface Props {
+  title: string;
+}
+
+const { title } = Astro.props;
+---
+
+<section class="section how not-content" aria-labelledby="how-title">
+  <h2 id="how-title">{title}</h2>
+  <ol class="sequence"><slot /></ol>
+</section>
