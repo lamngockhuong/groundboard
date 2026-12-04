@@ -9,10 +9,10 @@ import {
   removeEntry,
   saveEntries,
 } from "../src/library.ts";
-import { buildLibraryIndex, slugFor } from "../src/library-index.ts";
+import { buildLibraryIndex, slugFor, withLibraryTranslations } from "../src/library-index.ts";
 import { renderBoardLocally } from "../src/local-render.ts";
 import { renderBoard } from "../src/render-client.ts";
-import { loadSamples, SAMPLE_START } from "../src/samples.ts";
+import { loadSamples, SAMPLE_START, samplesFrom } from "../src/samples.ts";
 
 const board = (): Record<string, unknown> =>
   JSON.parse(
@@ -39,6 +39,64 @@ describe("slugFor", () => {
     expect(slugFor(undefined, "Place order: web")).toBe("Place-order-web");
     expect(slugFor(undefined, "…")).toBe("board");
     expect(slugFor("x".repeat(150), "t")).toHaveLength(100);
+  });
+});
+
+describe("loadSamples", () => {
+  const sampleDir = path.resolve(import.meta.dirname, "../../../examples/fixtures/.groundboard");
+
+  it("gives each sample board the translation files beside it, by language", async () => {
+    const files = readdirSync(sampleDir);
+    const withJapanese = files
+      .filter((f) => f.endsWith(".ja.json"))
+      .map((f) => f.slice(0, -".ja.json".length));
+    expect(withJapanese).toContain("web--checkout");
+    const samples = await loadSamples();
+    for (const sample of samples) {
+      if (withJapanese.includes(sample.slug)) {
+        const file = JSON.parse(
+          readFileSync(path.join(sampleDir, `${sample.slug}.ja.json`), "utf8"),
+        );
+        expect(sample.translations?.ja, sample.slug).toEqual(file);
+      } else {
+        expect(sample, sample.slug).not.toHaveProperty("translations");
+      }
+    }
+  });
+
+  it("lists Japanese in the samples' index, as the language picker reads it", async () => {
+    const samples = await loadSamples();
+    const index = await withLibraryTranslations(buildLibraryIndex(samples), samples);
+    expect(index.languages).toContain("ja");
+    const checkout = index.boards.find((b) => b.slug === "web--checkout");
+    expect(checkout?.translations?.ja?.title).toBe("購入手続き画面");
+  });
+
+  it("reads only <slug>.<lang>.json files of a board as its translations", async () => {
+    const value =
+      <T>(v: T) =>
+      () =>
+        Promise.resolve(v);
+    const dir = "../../../examples/fixtures/.groundboard";
+    const samples = await samplesFrom(
+      {
+        [`${dir}/a.board.json`]: value({ title: "A" }),
+        [`${dir}/b.board.json`]: value({ title: "B" }),
+      },
+      {},
+      {
+        [`${dir}/a.ja.json`]: value({ lang: "ja" }),
+        [`${dir}/a.pt-BR.json`]: value({ lang: "pt-BR" }),
+        [`${dir}/a.japanese.json`]: value({ lang: "japanese" }),
+        [`${dir}/a.board.json`]: value({ title: "A" }),
+        [`${dir}/b.overlay.json`]: value({}),
+        [`${dir}/publish.json`]: value({}),
+        [`${dir}/gone.ja.json`]: value({ lang: "ja" }),
+      },
+    );
+    expect(samples.map((s) => s.slug)).toEqual(["a", "b"]);
+    expect(samples[0]?.translations).toEqual({ ja: { lang: "ja" }, "pt-BR": { lang: "pt-BR" } });
+    expect(samples[1]).not.toHaveProperty("translations");
   });
 });
 

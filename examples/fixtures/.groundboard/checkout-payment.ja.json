@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "lang": "ja",
+  "board": {
+    "title": {
+      "text": "購入手続きの流れ",
+      "from": "858f2c8dbcfa"
+    },
+    "question": {
+      "text": "カードのオーソリ後に、購入手続きが拒否されることがあるのはなぜですか？",
+      "from": "81f157da4faf"
+    }
+  },
+  "groups": {
+    "g-checkout": {
+      "label": {
+        "text": "checkout()",
+        "from": "9a3382919746"
+      }
+    },
+    "g-why": {
+      "label": {
+        "text": "この順序の理由",
+        "from": "55bf38dc2667"
+      }
+    }
+  },
+  "nodes": {
+    "n-ready": {
+      "label": {
+        "text": "カートの準備を確認",
+        "from": "aaadb0135205"
+      },
+      "detail": {
+        "text": "空のカートとゲストのカートは、支払いの呼び出し前に拒否します。",
+        "from": "1edd10809258"
+      }
+    },
+    "n-authorize": {
+      "label": {
+        "text": "カート合計でカードをオーソリ",
+        "from": "3ff541afb0c4"
+      }
+    },
+    "n-reserve": {
+      "label": {
+        "text": "全 SKU が在庫ありか？",
+        "from": "69f3b33f75fd"
+      }
+    },
+    "n-capture": {
+      "label": {
+        "text": "売上確定",
+        "from": "01bf0a9817ce"
+      }
+    },
+    "n-void": {
+      "label": {
+        "text": "オーソリ取消して拒否: 在庫切れ",
+        "from": "bc96567461c6"
+      }
+    },
+    "n-cause": {
+      "label": {
+        "text": "在庫の引当はカードのオーソリ後にしか行いません",
+        "from": "9a4f25032b53"
+      }
+    },
+    "n-rejected": {
+      "label": {
+        "text": "注文時に売上確定",
+        "from": "82af89ba0308"
+      },
+      "detail": {
+        "text": "在庫切れ注文の返金は、取引ごとに手数料がかかります。",
+        "from": "87d54132d5a6"
+      }
+    },
+    "n-guest": {
+      "label": {
+        "text": "ゲスト購入を許可すべきですか？（プロダクト）",
+        "from": "edefeeeda1f9"
+      }
+    }
+  },
+  "edges": {
+    "e3": {
+      "label": {
+        "text": "はい",
+        "from": "8a798890fe93"
+      }
+    },
+    "e4": {
+      "label": {
+        "text": "いいえ",
+        "from": "9390298f3fb0"
+      }
+    }
+  }
+}

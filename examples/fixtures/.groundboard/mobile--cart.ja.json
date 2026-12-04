@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "lang": "ja",
+  "board": {
+    "title": {
+      "text": "カート画面（モバイル）",
+      "from": "dbc19687f8cf"
+    },
+    "question": {
+      "text": "モバイルのカート画面には何があり、各操作は何をしますか？",
+      "from": "f4b403dbb4dc"
+    }
+  },
+  "nodes": {
+    "cart": {
+      "label": {
+        "text": "カート",
+        "from": "6d2d59aed44f"
+      }
+    },
+    "header": {
+      "label": {
+        "text": "カート",
+        "from": "6d2d59aed44f"
+      }
+    },
+    "account": {
+      "label": {
+        "text": "ログイン中のアカウント",
+        "from": "da126d71a0af"
+      },
+      "detail": {
+        "text": "スクリーンショットにはありますが、CartScreen のどの行も描画していません",
+        "from": "cbd006b36d75"
+      }
+    },
+    "lines": {
+      "label": {
+        "text": "カート明細（明細ごとに1行）",
+        "from": "e3ae495d259d"
+      }
+    },
+    "line": {
+      "label": {
+        "text": "カート明細",
+        "from": "f98904041230"
+      }
+    },
+    "thumb": {
+      "label": {
+        "text": "商品画像",
+        "from": "1d9518b2ef64"
+      }
+    },
+    "product": {
+      "label": {
+        "text": "商品名",
+        "from": "bfa93eb4d4fe"
+      }
+    },
+    "line-total": {
+      "label": {
+        "text": "小計",
+        "from": "ab8055a39c03"
+      }
+    },
+    "total": {
+      "label": {
+        "text": "注文合計",
+        "from": "51bfcbca9c67"
+      }
+    },
+    "place-order": {
+      "label": {
+        "text": "注文を確定",
+        "from": "17eb518d8561"
+      },
+      "action": {
+        "text": "カート明細を注文として送信し、その注文詳細を開きます",
+        "from": "89e27f5bf118"
+      }
+    },
+    "keep-shopping": {
+      "label": {
+        "text": "買い物を続ける",
+        "from": "975087fe58ec"
+      },
+      "action": {
+        "text": "カタログを開きます",
+        "from": "64ef2a6ebaef"
+      }
+    },
+    "tabs": {
+      "label": {
+        "text": "タブバー",
+        "from": "a5f4ef8a7096"
+      }
+    },
+    "tab-catalog": {
+      "label": {
+        "text": "カタログ",
+        "from": "3877d14889a9"
+      }
+    },
+    "tab-cart": {
+      "label": {
+        "text": "カート",
+        "from": "6d2d59aed44f"
+      }
+    }
+  }
+}

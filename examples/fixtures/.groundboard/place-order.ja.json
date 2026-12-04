@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "lang": "ja",
+  "board": {
+    "title": {
+      "text": "注文の確定（web）",
+      "from": "2303cf66372b"
+    },
+    "question": {
+      "text": "顧客が購入手続き画面で「支払う」を押すと何が起きますか？",
+      "from": "c6d49d1133ed"
+    }
+  },
+  "nodes": {
+    "press": {
+      "label": {
+        "text": "顧客が「支払う」押下",
+        "from": "3945996f2170"
+      }
+    },
+    "terms": {
+      "label": {
+        "text": "利用規約に同意済みか？",
+        "from": "38d3ec5aa553"
+      }
+    },
+    "refuse": {
+      "label": {
+        "text": "例外: 利用規約への同意が必要です",
+        "from": "ee297a4872b2"
+      }
+    },
+    "post": {
+      "label": {
+        "text": "フォームの内容で POST /api/orders",
+        "from": "c27191fe12d9"
+      }
+    },
+    "home": {
+      "label": {
+        "text": "商品一覧を開く",
+        "from": "f6c443dc5312"
+      }
+    },
+    "error-ui": {
+      "label": {
+        "text": "placeOrder が例外を投げたとき、顧客には何が表示されますか？（フロントエンド）",
+        "from": "cedcfdce0927"
+      }
+    }
+  },
+  "edges": {
+    "e2": {
+      "label": {
+        "text": "いいえ",
+        "from": "9390298f3fb0"
+      }
+    },
+    "e3": {
+      "label": {
+        "text": "はい",
+        "from": "8a798890fe93"
+      }
+    }
+  }
+}

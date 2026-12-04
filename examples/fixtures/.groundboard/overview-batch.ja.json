@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "lang": "ja",
+  "board": {
+    "title": {
+      "text": "ショップのバックグラウンドジョブ",
+      "from": "8a5aa5c7984b"
+    },
+    "question": {
+      "text": "どのジョブがバックグラウンドで動き、何が起動し、何に触れますか？",
+      "from": "e56be9b0e248"
+    }
+  },
+  "groups": {
+    "on-queue": {
+      "label": {
+        "text": "キューワーカー",
+        "from": "3026dd80b7ed"
+      }
+    },
+    "on-schedule": {
+      "label": {
+        "text": "定期実行",
+        "from": "4724f344c1c0"
+      }
+    },
+    "on-event": {
+      "label": {
+        "text": "イベント発生時",
+        "from": "2a1353a63ac3"
+      }
+    },
+    "by-hand": {
+      "label": {
+        "text": "手動実行",
+        "from": "ad51dfd1b6c0"
+      }
+    }
+  },
+  "nodes": {
+    "send-receipt": {
+      "label": {
+        "text": "領収書を送信",
+        "from": "79b2c2e001e3"
+      }
+    },
+    "close-stale-orders": {
+      "label": {
+        "text": "放置された注文を閉じる",
+        "from": "cd1268de4c9c"
+      }
+    },
+    "prepare-shipment": {
+      "label": {
+        "text": "出荷を準備",
+        "from": "555f1918772a"
+      },
+      "detail": {
+        "text": "支払い済みの注文を packed にします。注文に明細がないと例外を投げます。",
+        "from": "8baa48749f18"
+      }
+    },
+    "sync-catalog": {
+      "label": {
+        "text": "仕入先からカタログを同期",
+        "from": "ce2839460140"
+      }
+    }
+  },
+  "edges": {
+    "shipment-writes": {
+      "label": {
+        "text": "status = packed",
+        "from": "33cb6981abfd"
+      }
+    }
+  }
+}
