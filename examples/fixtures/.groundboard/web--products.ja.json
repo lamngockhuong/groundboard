@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "lang": "ja",
+  "board": {
+    "title": {
+      "text": "商品詳細画面",
+      "from": "e0122f15318e"
+    },
+    "question": {
+      "text": "商品詳細画面には何があり、「カートに追加」は何をしますか？",
+      "from": "64d8452e8115"
+    }
+  },
+  "nodes": {
+    "products": {
+      "label": {
+        "text": "商品詳細",
+        "from": "e27e282f4388"
+      }
+    },
+    "photo": {
+      "label": {
+        "text": "商品写真",
+        "from": "7e86425e50ed"
+      }
+    },
+    "name": {
+      "label": {
+        "text": "商品",
+        "from": "fb9ef894175c"
+      }
+    },
+    "add": {
+      "label": {
+        "text": "カートに追加",
+        "from": "0e9408353c72"
+      },
+      "action": {
+        "text": "商品をカートに追加し、カートを開きます",
+        "from": "a591a510e287"
+      }
+    }
+  },
+  "edges": {
+    "add-cart": {
+      "label": {
+        "text": "追加後",
+        "from": "4be5679a1be8"
+      }
+    }
+  }
+}

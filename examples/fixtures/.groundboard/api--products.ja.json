@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "lang": "ja",
+  "board": {
+    "title": {
+      "text": "商品 API",
+      "from": "ac764c793c21"
+    },
+    "question": {
+      "text": "商品リソースはどのエンドポイントを提供しますか？",
+      "from": "ff6f45fb1935"
+    }
+  },
+  "nodes": {
+    "products": {
+      "label": {
+        "text": "商品",
+        "from": "4edc8bfafc6b"
+      }
+    },
+    "list-products": {
+      "label": {
+        "text": "販売中の商品一覧を取得",
+        "from": "d9789bf80fda"
+      }
+    }
+  },
+  "edges": {
+    "list-reads": {
+      "label": {
+        "text": "archived_at IS NULL",
+        "from": "904181aca617"
+      }
+    }
+  }
+}

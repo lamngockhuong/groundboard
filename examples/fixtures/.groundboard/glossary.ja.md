@@ -80,3 +80,10 @@ states as the code names them (`pending`, `paid`, `packed`, `shipped`, `delivere
 | product owner | プロダクトオーナー | |
 | finance | 経理 | |
 | design notes | 設計メモ | |
+| (Backend) / (Frontend) / (Product) | （バックエンド） / （フロントエンド） / （プロダクト） | the team an open question asks; always kept |
+| yes / no | はい / いいえ | the branches of a decision |
+| fetch (an order) | 取得 | as in 「注文を1件取得」 |
+| throw / throws | 例外を投げる | a step that only throws: 「例外: …」 |
+| transition | 遷移 | |
+| client | クライアント | who commissions the app; a customer is 顧客 |
+| cancel | キャンセル | as a transition; the state name stays `cancelled` |

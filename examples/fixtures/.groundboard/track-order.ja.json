@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "lang": "ja",
+  "board": {
+    "title": {
+      "text": "注文の追跡（モバイル）",
+      "from": "039c14e4bd2a"
+    },
+    "question": {
+      "text": "顧客がスマートフォンで注文してから、そのステータスを見るまでに何が起きますか？",
+      "from": "ce8e6c5154b5"
+    }
+  },
+  "nodes": {
+    "place": {
+      "label": {
+        "text": "顧客が「注文を確定」を押す",
+        "from": "8d8466a6a32a"
+      }
+    },
+    "open": {
+      "label": {
+        "text": "新しい注文 ID で注文詳細を開く",
+        "from": "fa0046c4b8aa"
+      }
+    },
+    "fetch": {
+      "label": {
+        "text": "GET /api/orders/:id",
+        "from": "d57bfb5aec89"
+      }
+    },
+    "read": {
+      "label": {
+        "text": "注文の行を読む",
+        "from": "84e41e94b2bf"
+      }
+    },
+    "ok": {
+      "label": {
+        "text": "リクエストは成功したか？",
+        "from": "cc5fa88e2a8b"
+      }
+    },
+    "show": {
+      "label": {
+        "text": "注文番号とステータスを表示",
+        "from": "fd257903b7b7"
+      }
+    },
+    "fail": {
+      "label": {
+        "text": "「注文を読み込めませんでした。」を表示",
+        "from": "e1eaec6f738e"
+      }
+    },
+    "retry": {
+      "label": {
+        "text": "顧客が「再試行」を押す",
+        "from": "ce16dd256fc9"
+      }
+    }
+  },
+  "edges": {
+    "e5": {
+      "label": {
+        "text": "はい",
+        "from": "8a798890fe93"
+      }
+    },
+    "e6": {
+      "label": {
+        "text": "いいえ",
+        "from": "9390298f3fb0"
+      }
+    },
+    "e8": {
+      "label": {
+        "text": "再取得",
+        "from": "6958c48687ac"
+      }
+    }
+  }
+}

@@ -1,0 +1,166 @@
+{
+  "schemaVersion": 1,
+  "lang": "ja",
+  "board": {
+    "title": {
+      "text": "注文の状態遷移",
+      "from": "f6bda60afd2a"
+    },
+    "question": {
+      "text": "梱包済みの注文を直接返金できないのはなぜですか？",
+      "from": "4605944b9b1d"
+    }
+  },
+  "groups": {
+    "g-lifecycle": {
+      "label": {
+        "text": "注文ライフサイクル",
+        "from": "35b34f09a87f"
+      }
+    },
+    "g-open": {
+      "label": {
+        "text": "支払い前",
+        "from": "c15fcf8e2a05"
+      }
+    },
+    "g-fulfilment": {
+      "label": {
+        "text": "出荷処理",
+        "from": "7a0f5c50390a"
+      }
+    },
+    "g-terminal": {
+      "label": {
+        "text": "終端状態",
+        "from": "054568575a2e"
+      }
+    },
+    "g-design": {
+      "label": {
+        "text": "設計メモ",
+        "from": "080e5484d7bf"
+      }
+    }
+  },
+  "nodes": {
+    "pending": {
+      "label": {
+        "text": "pending",
+        "from": "62a2fed3d6e0"
+      }
+    },
+    "paid": {
+      "label": {
+        "text": "paid",
+        "from": "268ad70eb5bc"
+      }
+    },
+    "packed": {
+      "label": {
+        "text": "packed",
+        "from": "88cb8a087b6e"
+      },
+      "detail": {
+        "text": "order.paid の発火時に prepare-shipment ジョブが設定します。",
+        "from": "8b76ef6ec863"
+      }
+    },
+    "shipped": {
+      "label": {
+        "text": "shipped",
+        "from": "698310fadbfa"
+      }
+    },
+    "delivered": {
+      "label": {
+        "text": "delivered",
+        "from": "373e0712c83c"
+      }
+    },
+    "cancelled": {
+      "label": {
+        "text": "cancelled",
+        "from": "8b47045eb7b8"
+      }
+    },
+    "refunded": {
+      "label": {
+        "text": "refunded",
+        "from": "fed1ce9f9259"
+      }
+    },
+    "guard": {
+      "label": {
+        "text": "表にない遷移は例外を投げます",
+        "from": "ac6b32d43c52"
+      }
+    },
+    "why-packed": {
+      "label": {
+        "text": "返金が、すでにラベルを貼った荷物と競合してはなりません",
+        "from": "9d6b9e2f94f3"
+      }
+    },
+    "rejected-closed": {
+      "label": {
+        "text": "キャンセルと返金をまとめた `closed` ステータス",
+        "from": "361145b616c9"
+      },
+      "detail": {
+        "text": "経理のレポートでは両者を区別する必要があります。",
+        "from": "5d152eb550d6"
+      }
+    },
+    "note-restock": {
+      "label": {
+        "text": "梱包済み注文の在庫戻しは、この表ではモデル化していません",
+        "from": "880686af181a"
+      }
+    }
+  },
+  "edges": {
+    "t1": {
+      "label": {
+        "text": "支払う",
+        "from": "9350872d712a"
+      }
+    },
+    "t2": {
+      "label": {
+        "text": "キャンセル",
+        "from": "2374d91794b7"
+      }
+    },
+    "t3": {
+      "label": {
+        "text": "梱包",
+        "from": "4862f447f2c7"
+      }
+    },
+    "t4": {
+      "label": {
+        "text": "返金",
+        "from": "1d630127108f"
+      }
+    },
+    "t5": {
+      "label": {
+        "text": "出荷",
+        "from": "e5d5b971139e"
+      }
+    },
+    "t6": {
+      "label": {
+        "text": "配達",
+        "from": "fa2dcc238152"
+      }
+    },
+    "t7": {
+      "label": {
+        "text": "返金",
+        "from": "1d630127108f"
+      }
+    }
+  }
+}

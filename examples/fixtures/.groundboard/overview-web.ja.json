@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "lang": "ja",
+  "board": {
+    "title": {
+      "text": "ショップの Web 画面",
+      "from": "2553a9d644cb"
+    },
+    "question": {
+      "text": "Web アプリにはどの画面があり、どうつながっていますか？",
+      "from": "5b617e9e5990"
+    }
+  },
+  "nodes": {
+    "home": {
+      "label": {
+        "text": "商品一覧",
+        "from": "cc24aaf2c2d8"
+      }
+    },
+    "products": {
+      "label": {
+        "text": "商品詳細",
+        "from": "e27e282f4388"
+      }
+    },
+    "cart": {
+      "label": {
+        "text": "カート",
+        "from": "6d2d59aed44f"
+      }
+    },
+    "checkout": {
+      "label": {
+        "text": "購入手続き",
+        "from": "99e71f48c48f"
+      }
+    },
+    "account": {
+      "label": {
+        "text": "アカウント",
+        "from": "7e1b0d5641f2"
+      },
+      "detail": {
+        "text": "未実装です。要件から描いています。",
+        "from": "25d22d811e60"
+      }
+    }
+  },
+  "edges": {
+    "home-products": {
+      "label": {
+        "text": "商品リンク",
+        "from": "9f1eb9b268e8"
+      }
+    },
+    "home-cart": {
+      "label": {
+        "text": "カートリンク",
+        "from": "eaed201bdb16"
+      }
+    },
+    "products-cart": {
+      "label": {
+        "text": "カートに追加",
+        "from": "0e9408353c72"
+      }
+    },
+    "cart-checkout": {
+      "label": {
+        "text": "購入手続き",
+        "from": "99e71f48c48f"
+      }
+    },
+    "cart-home": {
+      "label": {
+        "text": "買い物を続ける",
+        "from": "264a224fd18a"
+      }
+    },
+    "checkout-home": {
+      "label": {
+        "text": "支払い後",
+        "from": "778fed3c950c"
+      }
+    },
+    "checkout-cart": {
+      "label": {
+        "text": "カートに戻る",
+        "from": "3f1098bd0f49"
+      }
+    },
+    "home-account": {
+      "label": {
+        "text": "ヘッダーのリンク",
+        "from": "d26e8c599566"
+      }
+    }
+  }
+}

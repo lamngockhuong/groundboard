@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "lang": "ja",
+  "board": {
+    "title": {
+      "text": "カート API",
+      "from": "8d175918c39c"
+    },
+    "question": {
+      "text": "カートリソースはどのエンドポイントを提供しますか？",
+      "from": "f028a02c0826"
+    }
+  },
+  "nodes": {
+    "cart": {
+      "label": {
+        "text": "カート",
+        "from": "6d2d59aed44f"
+      }
+    },
+    "add-line": {
+      "label": {
+        "text": "商品をカートに追加",
+        "from": "c68796ef19c1"
+      }
+    }
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "lang": "ja",
+  "board": {
+    "title": {
+      "text": "ショップのモバイル画面",
+      "from": "248981778b24"
+    },
+    "question": {
+      "text": "モバイルアプリにはどの画面があり、どうつながっていますか？",
+      "from": "7b27792ee735"
+    }
+  },
+  "nodes": {
+    "catalog": {
+      "label": {
+        "text": "カタログ",
+        "from": "3877d14889a9"
+      }
+    },
+    "cart": {
+      "label": {
+        "text": "カート",
+        "from": "6d2d59aed44f"
+      }
+    },
+    "order-detail": {
+      "label": {
+        "text": "注文詳細",
+        "from": "1175898c46c9"
+      }
+    },
+    "tabs": {
+      "label": {
+        "text": "カタログとカートはタブです。タブバーが navigate の呼び出しなしで切り替えます",
+        "from": "39d39ab267a0"
+      }
+    }
+  },
+  "edges": {
+    "catalog-cart": {
+      "label": {
+        "text": "カートへ",
+        "from": "793b854b875b"
+      }
+    },
+    "cart-order": {
+      "label": {
+        "text": "注文を確定",
+        "from": "17eb518d8561"
+      }
+    },
+    "cart-catalog": {
+      "label": {
+        "text": "買い物を続ける",
+        "from": "975087fe58ec"
+      }
+    },
+    "order-catalog": {
+      "label": {
+        "text": "カタログに戻る",
+        "from": "5945b61656be"
+      }
+    }
+  }
+}

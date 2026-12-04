@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "lang": "ja",
+  "board": {
+    "title": {
+      "text": "カートに追加（web）",
+      "from": "c686b425cd01"
+    },
+    "question": {
+      "text": "顧客が商品の「カートに追加」を押すと何が起きますか？",
+      "from": "7ede0fe0a33c"
+    }
+  },
+  "nodes": {
+    "press": {
+      "label": {
+        "text": "顧客が「カートに追加」を押す",
+        "from": "7257f234a21a"
+      }
+    },
+    "post": {
+      "label": {
+        "text": "商品 ID 付きで POST /api/cart/lines",
+        "from": "7bccc9843574"
+      }
+    },
+    "insert": {
+      "label": {
+        "text": "カート明細を挿入（数量の既定値は 1）",
+        "from": "b76ecafa9b3d"
+      }
+    },
+    "open-cart": {
+      "label": {
+        "text": "カートを開く",
+        "from": "15ea2b373531"
+      }
+    },
+    "archived": {
+      "label": {
+        "text": "その間にアーカイブされた商品も、まだカートに追加できますか？（バックエンド）",
+        "from": "9716d1837e11"
+      }
+    }
+  }
+}

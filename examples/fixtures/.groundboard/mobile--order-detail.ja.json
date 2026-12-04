@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "lang": "ja",
+  "board": {
+    "title": {
+      "text": "注文詳細画面（モバイル）",
+      "from": "269885ea8a98"
+    },
+    "question": {
+      "text": "注文詳細画面は、読み込み中、失敗時、読み込み後にそれぞれ何を表示しますか？",
+      "from": "621949948750"
+    }
+  },
+  "nodes": {
+    "loading": {
+      "label": {
+        "text": "① 読み込み中",
+        "from": "9df7fdc3844b"
+      },
+      "detail": {
+        "text": "最初に表示されます。画面は開くとすぐに注文を取得します。",
+        "from": "1bb939358d7e"
+      }
+    },
+    "spinner": {
+      "label": {
+        "text": "注文を読み込み中",
+        "from": "94be68b7d4ba"
+      }
+    },
+    "failed": {
+      "label": {
+        "text": "③ 読み込み失敗",
+        "from": "da8c9b4e8f7a"
+      }
+    },
+    "failed-text": {
+      "label": {
+        "text": "注文を読み込めませんでした。",
+        "from": "9f0d87ca71d4"
+      }
+    },
+    "try-again": {
+      "label": {
+        "text": "再試行",
+        "from": "d8b8392e2c54"
+      },
+      "action": {
+        "text": "スピナーを表示し、注文を再取得します",
+        "from": "7c4a09db9cf9"
+      }
+    },
+    "loaded": {
+      "label": {
+        "text": "② 注文",
+        "from": "5d5e6cffe09f"
+      }
+    },
+    "order-id": {
+      "label": {
+        "text": "注文番号",
+        "from": "9d7c486b4cc8"
+      }
+    },
+    "status": {
+      "label": {
+        "text": "ステータス",
+        "from": "920e413c7d41"
+      },
+      "detail": {
+        "text": "注文ライフサイクルのボードに描かれた注文状態のいずれかです。",
+        "from": "6d2473809599"
+      }
+    },
+    "back": {
+      "label": {
+        "text": "カタログに戻る",
+        "from": "5945b61656be"
+      },
+      "action": {
+        "text": "カタログタブを開きます",
+        "from": "9acd1e60295c"
+      }
+    }
+  },
+  "edges": {
+    "t-loaded": {
+      "label": {
+        "text": "注文を取得",
+        "from": "65a4aacd14cd"
+      }
+    },
+    "t-failed": {
+      "label": {
+        "text": "取得失敗",
+        "from": "fbbc1b5ba864"
+      }
+    },
+    "t-again": {
+      "label": {
+        "text": "再試行",
+        "from": "5b5dedee32c5"
+      }
+    }
+  }
+}
