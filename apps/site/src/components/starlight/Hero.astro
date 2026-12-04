@@ -1,0 +1,30 @@
+---
+// Replaces Starlight's hero with the home page's: the title, the lede, the two buttons, the
+// fine print and the board of the example shop app. The h1 keeps Starlight's page-title id,
+// which its skip link points at.
+import HeroBoard from "../landing/HeroBoard.astro";
+
+const { data } = Astro.locals.starlightRoute.entry;
+const { title = data.title, tagline, actions = [] } = data.hero ?? {};
+const landing = data.landing;
+---
+
+<section class="section hero" aria-labelledby="_top">
+  <div class="hero-text">
+    <h1 id="_top" data-page-title>{title}</h1>
+    {tagline && <p class="lede">{tagline}</p>}
+    {
+      actions.length > 0 && (
+        <p class="actions">
+          {actions.map(({ link, text, variant }) => (
+            <a class:list={["button", { secondary: variant !== "primary" }]} href={link}>
+              {text}
+            </a>
+          ))}
+        </p>
+      )
+    }
+    {landing && <p class="fine">{landing.fine}</p>}
+  </div>
+  {landing && <HeroBoard {...landing.board} />}
+</section>

@@ -1,0 +1,14 @@
+---
+// "Get started": the ways to begin, each a <Way>. The header's "Get started" link and the
+// hero's second button point at #start.
+interface Props {
+  title: string;
+}
+
+const { title } = Astro.props;
+---
+
+<section class="section start not-content" id="start" aria-labelledby="start-title">
+  <h2 id="start-title">{title}</h2>
+  <div class="ways"><slot /></div>
+</section>

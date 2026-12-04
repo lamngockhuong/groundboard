@@ -1,0 +1,82 @@
+---
+title: "groundboard: sơ đồ chỉ rõ dòng mã làm căn cứ"
+description: Biến một câu hỏi về mã nguồn thành board Excalidraw chỉnh sửa được, trong đó mỗi nhận định đều ghi rõ file và dòng mã làm căn cứ, đã đối chiếu với chính file đó.
+template: splash
+head:
+  - tag: title
+    content: "groundboard: sơ đồ chỉ rõ dòng mã làm căn cứ"
+hero:
+  title: Sơ đồ nào cũng chỉ rõ dòng mã làm căn cứ.
+  tagline: Đặt một câu hỏi về mã nguồn của bạn. Trợ lý AI của bạn đọc mã rồi vẽ câu trả lời thành một board Excalidraw chỉnh sửa được, còn groundboard đối chiếu từng dòng được trích dẫn với file gốc trước khi vẽ board ra.
+  actions:
+    - text: Mở trình chỉnh sửa
+      link: /editor/
+    - text: Cài plugin cho Claude Code
+      link: "#start"
+      variant: secondary
+landing:
+  fine: Trình chỉnh sửa chạy ngay trong trình duyệt, kèm một ứng dụng bán hàng mẫu. Board bạn mở chỉ nằm trong trình duyệt của bạn.
+  board:
+    title: Đặt hàng (web)
+    question: Chuyện gì xảy ra khi khách hàng bấm Thanh toán?
+    stepsLabel: Các bước của luồng; chọn một bước để xem nó dẫn nguồn nào
+    steps:
+      - id: on-pay
+        label: Khách hàng bấm Thanh toán
+      - id: guard
+        label: Khách đã đồng ý điều khoản chưa?
+      - id: post
+        label: Gửi POST /api/orders kèm dữ liệu đơn
+      - id: open
+        label: Khi lỗi, khách hàng thấy gì?
+    checked: Trích dẫn khớp với file
+    open:
+      cite: "chưa rõ: Frontend"
+      path: Chưa có nguồn
+      quote: "Board đặt câu hỏi cho nhóm Frontend: chưa có dòng mã nào trả lời được."
+      note: Câu hỏi mở cho nhóm Frontend
+---
+
+import AtlasSection from "../../../components/landing/AtlasSection.astro";
+import HowSection from "../../../components/landing/HowSection.astro";
+import PrivateSection from "../../../components/landing/PrivateSection.astro";
+import StartSection from "../../../components/landing/StartSection.astro";
+import Step from "../../../components/landing/Step.astro";
+import Way from "../../../components/landing/Way.astro";
+
+<HowSection title="Một board ra đời thế nào">
+  <Step title="Bạn đặt câu hỏi">
+    Chẳng hạn “Vì sao thẻ đã được duyệt mà thanh toán vẫn bị từ chối?”, hỏi ngay trong Claude Code hay bất kỳ client MCP nào.
+  </Step>
+  <Step title="Trợ lý đọc mã">
+    Trợ lý viết ra một board gồm các bước, mũi tên, nguyên nhân và câu hỏi mở. Mỗi thứ đều kèm file, số dòng và đúng đoạn văn bản làm căn cứ.
+  </Step>
+  <Step title="groundboard kiểm tra">
+    Mỗi trích dẫn được so với chính những dòng nó dẫn. Nhận định nào mã nguồn không chứng minh được sẽ mang nhãn “chỉ dựa trên đặc tả” hoặc “chưa rõ”, không bao giờ hiện như đã kiểm tra.
+  </Step>
+  <Step title="Bạn đọc và sửa">
+    Board được dàn bố cục rồi vẽ thành file `.excalidraw`. Chọn một bước để xem nguồn của nó; khi mã thay đổi, board tự báo mình đã lỗi thời.
+  </Step>
+</HowSection>
+
+<AtlasSection title="Bản đồ của cả ứng dụng">
+  Một screen atlas đặt mọi màn hình, endpoint, bảng và tác vụ chạy nền lên các board liên kết với nhau. Người mới vào bấm nút Thanh toán rồi lần theo nó tới `POST /orders`, tới bảng `orders` mà nó ghi và tác vụ gửi biên nhận mà nó khởi động; chỗ nào cũng kèm dòng mã chứng minh.
+
+  Chia sẻ atlas với cả những người không đọc mã: xuất atlas thành trang web tĩnh, hoặc đăng nó qua một liên kết riêng tư.
+</AtlasSection>
+
+<StartSection title="Bắt đầu">
+  <Way title="Trong Claude Code" commands="claude-code">
+    Cài plugin, rồi hỏi về bất kỳ repository nào.
+  </Way>
+  <Way title="Trên máy của bạn" commands="machine">
+    Mở các board của một repository trong trình xem. Cần Node.js 24 trở lên.
+  </Way>
+  <Way title="Trong trình duyệt" editor>
+    Mở file `.board.json` hoặc `.excalidraw` mà không phải cài gì.
+  </Way>
+</StartSection>
+
+<PrivateSection title="Mã của bạn vẫn là của bạn">
+  groundboard không bao giờ gọi mô hình AI và không cần khóa API: người đọc mã là chính trợ lý của bạn. Trình xem chạy trên máy không liên lạc với bất cứ đâu ngoài máy của bạn, còn trình chỉnh sửa trên trang này giữ board bạn mở ngay trong trình duyệt, không tải gì lên.
+</PrivateSection>

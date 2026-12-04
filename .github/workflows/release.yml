@@ -15,6 +15,10 @@ on:
 permissions:
   contents: read
 
+# Astro sends anonymous usage data from every build, CI included, unless this is set.
+env:
+  ASTRO_TELEMETRY_DISABLED: "1"
+
 jobs:
   release-please:
     runs-on: ubuntu-latest

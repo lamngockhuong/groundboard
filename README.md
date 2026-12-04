@@ -665,12 +665,14 @@ pnpm -C apps/web build:hosted   # the hosted editor, with the sample boards, int
 | `packages/groundboard`       | The published package: pipeline, source check, CLI, MCP, HTTP server         |
 | `packages/png`               | `@groundboard/png`, the optional package behind `groundboard png`            |
 | `apps/web`                   | The viewer (Vite, React, `@excalidraw/excalidraw`), bundled into the package |
-| `apps/site`                  | The project site: the home page of groundboard.ohnice.app, plain HTML        |
+| `apps/site`                  | The site groundboard.ohnice.app in English, Vietnamese and Japanese (Astro)  |
 | `plugins/groundboard`        | The Claude Code plugin; the repository is its own marketplace                |
 
 `groundboard` and `@groundboard/png` are published, at the same version. The packages marked
-`"private": true` are internal and bundled into `groundboard` (`scripts/private-packages.mjs`
-lists them for the build and for `scripts/check-pack.mjs`).
+`"private": true` are internal: `groundboard` bundles the ones it imports, and nothing published
+may name any of them (`scripts/private-packages.mjs` lists them for the build and for
+`scripts/check-pack.mjs`). `@groundboard/site` is private too, but it is the website, deployed by
+the Pages workflow, and no package imports it.
 
 TypeScript is pinned to 7.0.2. A tsdown build emits declarations with it; tsdown prints a
 deprecation notice for the 7.0 generator and asks for 7.1 once that ships.

@@ -1,0 +1,33 @@
+---
+// One way to begin in <StartSection>. The slot is the page's description; the commands under
+// it are code, the same in every language, and "editor" adds the button to the hosted editor.
+interface Props {
+  title: string;
+  commands?: "claude-code" | "machine";
+  editor?: boolean;
+}
+
+const COMMANDS = {
+  "claude-code": `/plugin marketplace add lamngockhuong/groundboard
+/plugin install groundboard@groundboard
+/groundboard:board why does a refund need a restock?`,
+  machine: "npx groundboard serve",
+};
+
+const { title, commands, editor = false } = Astro.props;
+---
+
+<div class="way">
+  <h3>{title}</h3>
+  <slot />
+  {commands && <pre><code>{COMMANDS[commands]}</code></pre>}
+  {
+    editor && (
+      <p>
+        <a class="button secondary" href="/editor/">
+          {Astro.locals.t("site.openEditor")}
+        </a>
+      </p>
+    )
+  }
+</div>

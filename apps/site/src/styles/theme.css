@@ -1,0 +1,34 @@
+/* Hands the home page's tokens (site.css) to Starlight's variables, so its header pickers,
+   skip link and 404 page, and the docs to come, use the same slate palette and the same
+   system fonts. No font is loaded from the network. */
+
+:root {
+  --sl-font: var(--sans);
+  --sl-font-mono: var(--mono);
+
+  --sl-color-white: var(--ink);
+  --sl-color-gray-1: var(--ink);
+  --sl-color-gray-2: var(--ink-soft);
+  --sl-color-gray-3: var(--muted);
+  --sl-color-gray-4: var(--muted);
+  --sl-color-gray-5: var(--line-strong);
+  --sl-color-gray-6: var(--line);
+  --sl-color-gray-7: var(--surface-2);
+  --sl-color-black: var(--surface);
+
+  --sl-color-accent-low: var(--surface-2);
+  --sl-color-accent: var(--focus);
+  --sl-color-accent-high: var(--ink);
+
+  --sl-color-text: var(--ink-soft);
+  --sl-color-text-accent: var(--ink);
+  --sl-color-text-invert: var(--on-ink);
+  --sl-color-bg: var(--surface);
+  --sl-color-bg-nav: var(--surface);
+  --sl-color-bg-sidebar: var(--surface);
+  --sl-color-bg-inline-code: var(--surface-2);
+  --sl-color-bg-accent: var(--ink);
+  --sl-color-hairline-light: var(--line);
+  --sl-color-hairline: var(--line);
+  --sl-color-hairline-shade: var(--line-strong);
+}

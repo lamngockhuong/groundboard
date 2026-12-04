@@ -1,6 +1,7 @@
 name: Pages
 
-# The project site on GitHub Pages: the home page (apps/site) at the root and the hosted editor
+# The project site on GitHub Pages: the home page (apps/site, built with Astro and Starlight, in
+# English at the root and in Vietnamese and Japanese under /vi/ and /ja/) and the hosted editor
 # (the viewer built with the sample boards, apps/web `build:hosted`) under /editor/. Called by
 # the release workflow once a version is on npm, so the editor matches the released viewer. To
 # deploy again by hand, run it from the Actions tab and pick the tag or branch in "Use workflow
@@ -22,6 +23,10 @@ concurrency:
   group: pages
   cancel-in-progress: false
 
+# Astro sends anonymous usage data from every build, CI included, unless this is set.
+env:
+  ASTRO_TELEMETRY_DISABLED: "1"
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -36,13 +41,12 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm -C apps/site build
       # The viewer with the samples; the workspace packages it imports are read from source.
       - run: pnpm -C apps/web build:hosted
+      # Writes _site/: the home page at the root, the editor under editor/.
       - name: Put the editor under the home page
-        run: |
-          mkdir -p _site
-          cp -R apps/site/. _site/
-          cp -R apps/web/dist-hosted _site/editor
+        run: node scripts/assemble-site.mjs
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:

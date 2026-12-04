@@ -1,0 +1,9 @@
+{
+  "site.home": "groundboard home",
+  "site.nav": "Site",
+  "site.getStarted": "Get started",
+  "site.openEditor": "Open the editor",
+  "site.license": "groundboard is open source under the MIT license.",
+  "site.source": "Source on GitHub",
+  "404.text": "Page not found. Check the URL, or go back to the home page."
+}

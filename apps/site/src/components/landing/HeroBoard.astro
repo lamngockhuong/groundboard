@@ -1,0 +1,53 @@
+---
+import { type BoardText, boardSources, boardSteps } from "./hero-board.ts";
+
+interface Props extends BoardText {
+  title: string;
+  question: string;
+  stepsLabel: string;
+}
+
+const { title, question, stepsLabel, ...text } = Astro.props;
+const steps = boardSteps(text);
+const sources = boardSources(text);
+// The first step is chosen before any script runs, so the panel reads well without one.
+const first = steps[0] ? sources[steps[0].id] : undefined;
+---
+
+<figure class="board" aria-labelledby="board-caption" data-sources={JSON.stringify(sources)}>
+  <figcaption id="board-caption">
+    <span class="board-title">{title}</span>
+    <span class="board-question">{question}</span>
+  </figcaption>
+  <ol class="steps" aria-label={stepsLabel}>
+    {
+      steps.map((step, index) => (
+        <li>
+          <button type="button" aria-pressed={String(index === 0)} data-source={step.id}>
+            <span class="step-label">{step.label}</span>
+            <span class={`cite ${step.state}`}>{step.cite}</span>
+          </button>
+        </li>
+      ))
+    }
+  </ol>
+  {
+    first && (
+      <div class="source" aria-live="polite">
+        <p class="source-path" id="source-path">{first.path}</p>
+        <pre id="source-quote"><code>{first.quote}</code></pre>
+        <p class="source-state" id="source-state">
+          <span class={`dot ${first.state}`} aria-hidden="true" />{first.note}
+        </p>
+      </div>
+    )
+  }
+</figure>
+
+<script>
+  import { initHeroBoard } from "./hero-board-client.ts";
+
+  for (const figure of document.querySelectorAll<HTMLElement>("figure.board")) {
+    initHeroBoard(figure);
+  }
+</script>

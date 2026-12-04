@@ -1,0 +1,13 @@
+---
+// "Your code stays yours": the page's paragraph under its heading.
+interface Props {
+  title: string;
+}
+
+const { title } = Astro.props;
+---
+
+<section class="section private not-content" aria-labelledby="private-title">
+  <h2 id="private-title">{title}</h2>
+  <slot />
+</section>

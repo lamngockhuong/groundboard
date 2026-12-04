@@ -2,6 +2,10 @@ node_modules/
 dist/
 # The hosted editor's build (apps/web: pnpm build:hosted), deployed under /editor/.
 dist-hosted/
+# Types Astro generates for apps/site (astro sync).
+.astro/
+# The assembled Pages site (scripts/assemble-site.mjs).
+_site/
 coverage/
 *.tgz
 *.log

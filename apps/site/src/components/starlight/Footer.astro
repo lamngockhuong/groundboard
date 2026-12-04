@@ -1,0 +1,21 @@
+---
+// The home page's footer on pages with a hero; any other page keeps Starlight's own footer
+// (edit link, last updated, pagination) for the docs to come.
+import DefaultFooter from "@astrojs/starlight/components/Footer.astro";
+
+const isLanding = Boolean(Astro.locals.starlightRoute.entry.data.hero);
+const t = Astro.locals.t;
+---
+
+{
+  isLanding ? (
+    <footer class="bottom not-content">
+      <p>
+        {t("site.license")}{" "}
+        <a href="https://github.com/lamngockhuong/groundboard">{t("site.source")}</a>
+      </p>
+    </footer>
+  ) : (
+    <DefaultFooter />
+  )
+}

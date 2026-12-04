@@ -1,0 +1,82 @@
+---
+title: "groundboard: diagrams that cite the code they describe"
+description: Turn a question about a codebase into an editable Excalidraw board whose every claim cites the file and line it rests on, checked against the file.
+template: splash
+head:
+  - tag: title
+    content: "groundboard: diagrams that cite the code they describe"
+hero:
+  title: Diagrams that cite the code they describe.
+  tagline: Ask a question about your codebase. Your AI assistant reads the code and draws the answer as an editable Excalidraw board, and groundboard checks every quoted line against the file before the board is rendered.
+  actions:
+    - text: Open the editor
+      link: /editor/
+    - text: Install the Claude Code plugin
+      link: "#start"
+      variant: secondary
+landing:
+  fine: The editor runs in your browser with an example shop app. Boards you open stay in your browser.
+  board:
+    title: Place order (web)
+    question: What happens when a customer presses Pay?
+    stepsLabel: Steps of the flow; choose one to see what it cites
+    steps:
+      - id: on-pay
+        label: Customer presses Pay
+      - id: guard
+        label: Were the terms accepted?
+      - id: post
+        label: POST /api/orders with the form
+      - id: open
+        label: What does the customer see when it fails?
+    checked: Quote matches the file
+    open:
+      cite: "unresolved: Frontend"
+      path: No source yet
+      quote: "The board asks the Frontend team: no line of the code answers it yet."
+      note: Open question for the Frontend team
+---
+
+import AtlasSection from "../../components/landing/AtlasSection.astro";
+import HowSection from "../../components/landing/HowSection.astro";
+import PrivateSection from "../../components/landing/PrivateSection.astro";
+import StartSection from "../../components/landing/StartSection.astro";
+import Step from "../../components/landing/Step.astro";
+import Way from "../../components/landing/Way.astro";
+
+<HowSection title="How a board is made">
+  <Step title="You ask">
+    “Why can a checkout be declined after the card was authorized?” in Claude Code or any MCP client.
+  </Step>
+  <Step title="The assistant reads the code">
+    It writes a board: steps, arrows, causes and open questions, each with the file, line and exact text it rests on.
+  </Step>
+  <Step title="groundboard checks it">
+    Every quote is compared with the cited lines. A claim the code does not back is marked spec only or unresolved, never shown as checked.
+  </Step>
+  <Step title="You read and edit it">
+    The board is laid out and rendered as an `.excalidraw` scene. Select a step to see its source; when the code changes, the board says it is stale.
+  </Step>
+</HowSection>
+
+<AtlasSection title="A map of the whole app">
+  A screen atlas puts every screen, endpoint, table and background job on boards that link to each other. Someone new clicks the Pay button and follows it to `POST /orders`, the `orders` table it writes and the receipt job it starts, each with the line that proves it.
+
+  Share it with people who do not read code: export the atlas as a static site, or publish it as a private link.
+</AtlasSection>
+
+<StartSection title="Get started">
+  <Way title="In Claude Code" commands="claude-code">
+    Install the plugin, then ask about any repository.
+  </Way>
+  <Way title="On your machine" commands="machine">
+    Open the boards of a repository in the viewer. Needs Node.js 24 or later.
+  </Way>
+  <Way title="In the browser" editor>
+    Open `.board.json` or `.excalidraw` files without installing anything.
+  </Way>
+</StartSection>
+
+<PrivateSection title="Your code stays yours">
+  groundboard never calls an AI model and needs no API key: your own assistant does the reading. The local viewer contacts nothing outside your machine, and the editor on this site keeps the boards you open in your browser, with nothing uploaded.
+</PrivateSection>
