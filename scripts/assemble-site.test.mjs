@@ -60,6 +60,27 @@ describe("assemble-site", () => {
     expect(() => assembleSite({ site, editor, out })).toThrow(/own editor/);
   });
 
+  test("refuses an output that is the repository or one of its parents, before deleting", () => {
+    const repo = path.resolve(import.meta.dirname, "..");
+    for (const target of [repo, path.dirname(repo)]) {
+      expect(() => assembleSite({ site, editor, out: target })).toThrow(/is the repository/);
+    }
+    expect(existsSync(path.join(repo, "package.json"))).toBe(true);
+  });
+
+  test("refuses an output that holds either build, and leaves the builds in place", () => {
+    for (const target of [root, site, editor, path.join(root, ".")]) {
+      expect(() => assembleSite({ site, editor, out: target })).toThrow(/holds/);
+    }
+    expect(existsSync(path.join(site, "index.html"))).toBe(true);
+    expect(existsSync(path.join(editor, "index.html"))).toBe(true);
+  });
+
+  test("accepts an output beside the builds whose name starts with two dots", () => {
+    const beside = path.join(root, "..out");
+    expect(assembleSite({ site, editor, out: beside })).toEqual(EXPECTED);
+  });
+
   test("as a command, lists the pages and fails on a missing one", () => {
     const ok = spawnSync(
       process.execPath,

@@ -10,14 +10,21 @@
 //
 // Options: --site <dir> (default apps/site/dist), --editor <dir> (default apps/web/dist-hosted),
 // --out <dir> (default _site). The output directory is emptied first. The script stops when a
-// build is missing its index.html, or when the site already has an editor/ of its own, which
-// the editor would otherwise overwrite.
+// build is missing its index.html, when the site already has an editor/ of its own, which the
+// editor would otherwise overwrite, or when emptying the output would delete the repository or
+// one of the builds.
 import { cpSync, existsSync, rmSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 const repo = path.resolve(import.meta.dirname, "..");
+
+/** Whether `child` is `parent` itself or somewhere inside it. */
+function isWithin(child, parent) {
+  const relative = path.relative(parent, child);
+  return relative.split(path.sep)[0] !== ".." && !path.isAbsolute(relative);
+}
 
 /** The pages worth listing once the site is assembled, relative to the output directory. */
 export const EXPECTED = [
@@ -30,8 +37,9 @@ export const EXPECTED = [
 
 /**
  * Copies the site build into `out` and the editor build into `out/editor`, after emptying
- * `out`. Throws with a message naming the problem when either build is missing or the two
- * would overlap. Returns the expected pages that exist in `out`.
+ * `out`. Throws with a message naming the problem when either build is missing, the two would
+ * overlap, or emptying `out` would delete the repository or a build. Returns the expected
+ * pages that exist in `out`.
  */
 export function assembleSite({ site, editor, out }) {
   if (!existsSync(path.join(site, "index.html"))) {
@@ -43,10 +51,21 @@ export function assembleSite({ site, editor, out }) {
   if (existsSync(path.join(site, "editor"))) {
     throw new Error(`${site} has its own editor/, which the hosted editor would overwrite.`);
   }
-  rmSync(out, { recursive: true, force: true });
-  cpSync(site, out, { recursive: true });
-  cpSync(editor, path.join(out, "editor"), { recursive: true });
-  return EXPECTED.filter((page) => existsSync(path.join(out, page)));
+  // The output directory is emptied before copying, so it must not be the repository itself nor
+  // hold either build: `--out .` or `--out apps/site` would delete what it is about to copy.
+  const target = path.resolve(out);
+  if (isWithin(repo, target)) {
+    throw new Error(`Refusing to empty ${out}: it is the repository or one of its parents.`);
+  }
+  for (const build of [site, editor]) {
+    if (isWithin(path.resolve(build), target)) {
+      throw new Error(`Refusing to empty ${out}: it holds ${build}, which it is about to copy.`);
+    }
+  }
+  rmSync(target, { recursive: true, force: true });
+  cpSync(site, target, { recursive: true });
+  cpSync(editor, path.join(target, "editor"), { recursive: true });
+  return EXPECTED.filter((page) => existsSync(path.join(target, page)));
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
