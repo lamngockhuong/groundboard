@@ -75,6 +75,17 @@ describe("filterBoards", () => {
   it("returns every board for a blank query", () => {
     expect(filterBoards(atlas.boards, " ")).toHaveLength(atlas.boards.length);
   });
+
+  it("ignores Latin diacritics in titles and tags, and leaves kana as they are", () => {
+    const boards = [
+      { ...atlas.boards[0], slug: "web--login", title: "Đăng nhập", tags: [] },
+      { ...atlas.boards[0], slug: "web--guide", title: "ガイド", tags: ["Hướng dẫn"] },
+    ] as typeof atlas.boards;
+    expect(slugs(filterBoards(boards, "dang nhap"))).toEqual(["web--login"]);
+    expect(slugs(filterBoards(boards, "huong dan"))).toEqual(["web--guide"]);
+    expect(slugs(filterBoards(boards, "カイド"))).toEqual([]);
+    expect(slugs(filterBoards(boards, "ガイ"))).toEqual(["web--guide"]);
+  });
 });
 
 describe("tags", () => {

@@ -226,7 +226,8 @@ export function App() {
   const [motionAll, setMotionAll] = useState(() => readFlag(MOTION_ALL_KEY, false));
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [fileOpen, setFileOpen] = useState(false);
-  const [paletteOpen, setPaletteOpen] = useState(false);
+  /** The palette when it is open, with the query it opened with. */
+  const [paletteOpen, setPaletteOpen] = useState<{ query: string } | null>(null);
   const [zipOpen, setZipOpen] = useState(false);
   /**
    * The board being edited, in the tab that edits it, as last saved; one object per save, which
@@ -754,6 +755,15 @@ export function App() {
       case "node":
         focusNode(item.node.nodeId);
         break;
+      case "content":
+        openPlace(
+          {
+            slug: item.content.slug,
+            ...(item.content.nodeId !== undefined ? { nodeId: item.content.nodeId } : {}),
+          },
+          newTab ? "new" : "preview",
+        );
+        break;
       case "ref": {
         const place = atlas ? boardDefiningRef(atlas, item.ref.ref) : null;
         const target = place ?? item.ref.usedIn[0];
@@ -894,7 +904,7 @@ export function App() {
       if (!isPaletteKey(event) || document.querySelector("dialog[open]")) return;
       event.preventDefault();
       event.stopPropagation();
-      setPaletteOpen(true);
+      setPaletteOpen({ query: "" });
     };
     const onKey = (event: KeyboardEvent) => {
       if (document.querySelector("dialog[open]")) return;
@@ -1348,8 +1358,11 @@ export function App() {
     <CommandPalette
       atlas={shownAtlas}
       nodes={loaded && focusedId !== null ? (nodes[focusedId] ?? []) : []}
+      initialQuery={paletteOpen.query}
+      contentLang={contentLang}
+      {...(loaded?.slug != null ? { onScreen: { slug: loaded.slug } } : {})}
       onPick={pick}
-      onClose={() => setPaletteOpen(false)}
+      onClose={() => setPaletteOpen(null)}
       tabs={tabsShown}
       commands={paletteCommands({
         boardCount: tabsShown ? (atlas?.boards.length ?? 0) : 0,
@@ -1390,9 +1403,9 @@ export function App() {
               setFileOpen(true);
             },
           }),
-      onOpenPalette: () => {
+      onOpenPalette: (query?: string) => {
         setDrawerOpen(false);
-        setPaletteOpen(true);
+        setPaletteOpen({ query: query ?? "" });
       },
       // The samples are not stored, so there is nothing to remove until a board is opened.
       ...(library && !library.sample
@@ -1438,7 +1451,7 @@ export function App() {
               <button
                 type="button"
                 className="ghost icon-button"
-                onClick={() => setPaletteOpen(true)}
+                onClick={() => setPaletteOpen({ query: "" })}
                 aria-label={t("common.searchAll")}
               >
                 <Icon name="search" size={18} />

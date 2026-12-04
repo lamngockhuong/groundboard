@@ -1,5 +1,6 @@
 import { ATLAS_BOARD_KINDS } from "@groundboard/schema";
 import type { AtlasBoard, AtlasBoardKind, AtlasIndex, AtlasPlace } from "./api.ts";
+import { foldText } from "./fold-text.ts";
 import { t } from "./i18n.ts";
 
 /** The board groups in the order the sidebar and the atlas home show them. */
@@ -35,23 +36,23 @@ export function orderedBoards(atlas: AtlasIndex): AtlasBoard[] {
 }
 
 /**
- * Boards whose title, slug or a tag contains the query, ignoring case, and that carry `tag` when
- * one is given; all of them when both are blank.
+ * Boards whose title, slug or a tag contains the query, ignoring case and Latin diacritics, and
+ * that carry `tag` when one is given; all of them when both are blank.
  */
 export function filterBoards(
   boards: readonly AtlasBoard[],
   query: string,
   tag: string | null = null,
 ): AtlasBoard[] {
-  const needle = query.trim().toLowerCase();
+  const needle = foldText(query.trim());
   return boards.filter(
     (b) =>
       (tag === null || b.tags.includes(tag)) &&
       (needle === "" ||
         // A board shown in another language is found by its title as written too.
-        `${b.title} ${b.sourceTitle ?? ""} ${b.slug} ${b.tags.join(" ")}`
-          .toLowerCase()
-          .includes(needle)),
+        foldText(`${b.title} ${b.sourceTitle ?? ""} ${b.slug} ${b.tags.join(" ")}`).includes(
+          needle,
+        )),
   );
 }
 
