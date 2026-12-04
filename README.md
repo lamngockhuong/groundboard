@@ -665,7 +665,7 @@ pnpm -C apps/web build:hosted   # the hosted editor, with the sample boards, int
 | `packages/groundboard`       | The published package: pipeline, source check, CLI, MCP, HTTP server         |
 | `packages/png`               | `@groundboard/png`, the optional package behind `groundboard png`            |
 | `apps/web`                   | The viewer (Vite, React, `@excalidraw/excalidraw`), bundled into the package |
-| `apps/site`                  | The project site: the home page of groundboard.ohnice.app, plain HTML        |
+| `apps/site`                  | The site groundboard.ohnice.app in English, Vietnamese and Japanese (Astro)  |
 | `plugins/groundboard`        | The Claude Code plugin; the repository is its own marketplace                |
 
 `groundboard` and `@groundboard/png` are published, at the same version. The packages marked

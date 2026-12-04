@@ -63,17 +63,51 @@ not carry them: they are bundled only when `import.meta.env.DEV` is true or the 
 
 ### The site and the hosted editor
 
-`apps/site` is the home page of groundboard.ohnice.app, plain HTML and CSS with no build. The
-`Pages` workflow puts it at the root and the hosted editor (`apps/web` built with
-`build:hosted` into `dist-hosted/`) under `/editor/`, then deploys to GitHub Pages. The release
-workflow runs it for every release. To deploy again, run it from the Actions tab and pick the
-branch in "Use workflow from"; the `github-pages` environment accepts deploys from `main` only
-unless its rules are changed. To look at the result locally:
+`apps/site` is the home page of groundboard.ohnice.app, built with Astro and Starlight: English at
+`/`, Vietnamese at `/vi/` and Japanese at `/ja/`. The page is `src/content/docs/index.mdx` with the
+`splash` template, and its translations are `vi/index.mdx` and `ja/index.mdx` beside it; the
+header, hero and footer replace Starlight's (`src/components/starlight/`) and keep the design of
+`DESIGN.md` (`src/styles/site.css`). Each page sets its `<title>` through `head` in its frontmatter,
+because Starlight would otherwise append " | groundboard". The site calls no third party when it
+runs: no analytics, no web fonts, and search stays off until it has docs.
 
 ```sh
+pnpm -C apps/site dev            # the site alone, with reload
+pnpm -C apps/site build          # into apps/site/dist
+pnpm -C apps/site preview        # serves that build
+```
+
+Its typecheck is `astro sync` and then `tsc`, which checks the `.ts` files but not the inside of
+`.astro` files, so logic worth checking lives in `.ts` files (the hero board's data is in
+`src/components/landing/hero-board.ts`). Biome reads only the frontmatter of `.astro` files, so the
+unused-variable and unused-import rules are off for them in `biome.json`.
+
+Changing the English text of the home page means changing `vi/index.mdx` and `ja/index.mdx` in the
+same pull request, with the renderings in `docs/translation-glossary.md`; interface strings are in
+`src/content/i18n/<lang>.json`. The kai translate skill's `check_translation.py` checks a
+translation (`.claude/translation-allow.txt` lists the frontmatter words it should not read as
+English):
+
+```sh
+python3 <path>/check_translation.py apps/site/src/content/docs/vi/index.mdx \
+  --source apps/site/src/content/docs/index.mdx --repo . --lang vi
+```
+
+The docs to come will live in the same site, under `src/content/docs/docs/` (and `vi/docs/`,
+`ja/docs/`), served at `/docs/`; the sidebar group for them is already in `astro.config.mjs`.
+
+The `Pages` workflow builds the site and the hosted editor (`apps/web` built with `build:hosted`
+into `dist-hosted/`), and `scripts/assemble-site.mjs` puts the site at the root and the editor
+under `/editor/` in `_site/`, which it deploys to GitHub Pages. The release workflow runs it for
+every release. To deploy again, run it from the Actions tab and pick the branch in "Use workflow
+from"; the `github-pages` environment accepts deploys from `main` only unless its rules are
+changed. To look at the result locally:
+
+```sh
+pnpm -C apps/site build
 pnpm -C apps/web build:hosted
-mkdir -p /tmp/gb-site && cp -R apps/site/. /tmp/gb-site/ && cp -R apps/web/dist-hosted /tmp/gb-site/editor
-npx serve /tmp/gb-site            # any static server
+node scripts/assemble-site.mjs   # writes _site/; --out <dir> writes elsewhere
+npx serve _site                  # any static server
 ```
 
 `GROUNDBOARD_DEV_PORT` changes the server's port. If a port is taken, the command stops instead

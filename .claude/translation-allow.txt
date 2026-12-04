@@ -1,0 +1,15 @@
+# Words check_translation.py (the kai translate skill) reads as English prose but which are not
+# text to translate: the keys and values of the site's frontmatter schema (Starlight's own plus
+# `landing`, src/content.config.ts) in apps/site/src/content/docs/{vi,ja}/index.mdx.
+description
+splash
+head
+tagline
+actions
+variant
+secondary
+fine
+cite
+quote
+# The hero board's step id `on-pay`.
+pay
