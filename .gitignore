@@ -4,6 +4,8 @@ dist/
 dist-hosted/
 # Types Astro generates for apps/site (astro sync).
 .astro/
+# The assembled Pages site (scripts/assemble-site.mjs).
+_site/
 coverage/
 *.tgz
 *.log

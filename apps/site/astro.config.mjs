@@ -19,6 +19,15 @@ export default defineConfig({
       },
       favicon: "/favicon.svg",
       pagefind: false,
+      // The /docs/ pages to come (src/content/docs/docs/, vi/docs/, ja/docs/) fill this group.
+      // The home page uses the splash template, which shows no sidebar.
+      sidebar: [
+        {
+          label: "Docs",
+          translations: { vi: "Tài liệu", ja: "ドキュメント" },
+          items: [{ autogenerate: { directory: "docs" } }],
+        },
+      ],
       social: [
         { icon: "github", label: "GitHub", href: "https://github.com/lamngockhuong/groundboard" },
       ],
