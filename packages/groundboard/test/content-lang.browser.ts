@@ -1,8 +1,10 @@
 // Reading a board in a translation in the built viewer: the translated text drawn in the
 // original's boxes, the view kept when the language changes, a text whose translation is out of
-// date shown in the original, edit mode on the original text, and the same on an exported page.
+// date shown in the original, edit mode on the original text, and the same on an exported page
+// and in the hosted editor's sample atlas.
 // Needs `pnpm -r build` and `pnpm exec playwright install --only-shell chromium` first.
-import { existsSync, realpathSync, rmSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { cpSync, existsSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { mkdtemp } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -19,6 +21,7 @@ const packageDir = path.resolve(import.meta.dirname, "..");
 const webRoot = path.join(packageDir, "dist", "web");
 const fixtures = realpathSync(path.resolve(packageDir, "../../examples/fixtures"));
 const atlasDir = path.join(fixtures, ".groundboard");
+const webDir = path.resolve(packageDir, "../../apps/web");
 
 async function listen(fetch: (request: Request) => Response | Promise<Response>) {
   const server = await new Promise<ReturnType<typeof serve>>((resolve) => {
@@ -147,10 +150,15 @@ async function readsInJapanese(page: Page): Promise<void> {
 
 describe("reading a board in a translation", () => {
   test("on a served atlas, and in edit mode", async () => {
+    // A copy of the sample atlas in which one board has no Japanese translation, whichever
+    // boards the samples translate.
+    const project = realpathSync(mkdtempSync(path.join(tmpdir(), "gb-content-lang-served-")));
+    cpSync(fixtures, project, { recursive: true });
+    rmSync(path.join(project, ".groundboard", "order-lifecycle.ja.json"), { force: true });
     const built = createApp({
       host: "127.0.0.1",
       webRoot,
-      atlas: { dir: atlasDir, root: fixtures },
+      atlas: { dir: path.join(project, ".groundboard"), root: project },
     });
     const running = await listen(built.app.fetch);
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -190,6 +198,7 @@ describe("reading a board in a translation", () => {
       await context.close();
       await running.close();
       await built.close();
+      rmSync(project, { recursive: true, force: true });
     }
   });
 
@@ -197,6 +206,35 @@ describe("reading a board in a translation", () => {
     const out = await mkdtemp(path.join(tmpdir(), "gb-content-lang-export-"));
     try {
       await exportAtlas({ dir: atlasDir, root: fixtures, out, webRoot }, () => undefined);
+      const site = await listen(
+        new Hono().use("/*", serveStatic({ root: path.relative(process.cwd(), out) })).fetch,
+      );
+      const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+      try {
+        const page = await context.newPage();
+        await page.addInitScript(() => localStorage.setItem("groundboard.locale", "en"));
+        await page.goto(`${site.origin}/index.html#/board/web--checkout`);
+        await readsInJapanese(page);
+      } finally {
+        await context.close();
+        await site.close();
+      }
+    } finally {
+      rmSync(out, { recursive: true, force: true });
+    }
+  });
+
+  test("in the hosted editor, on the sample atlas", { timeout: 600_000 }, async () => {
+    // The hosted editor's build carries the sample boards and their translations; no server
+    // serves an atlas behind it.
+    const out = await mkdtemp(path.join(tmpdir(), "gb-content-lang-hosted-"));
+    try {
+      const built = spawnSync("pnpm", ["exec", "vite", "build", "--outDir", out, "--emptyOutDir"], {
+        cwd: webDir,
+        env: { ...process.env, VITE_GROUNDBOARD_HOSTED: "1" },
+        encoding: "utf8",
+      });
+      expect(built.status, `${built.stdout}\n${built.stderr}`).toBe(0);
       const site = await listen(
         new Hono().use("/*", serveStatic({ root: path.relative(process.cwd(), out) })).fetch,
       );
