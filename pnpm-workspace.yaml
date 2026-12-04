@@ -10,6 +10,11 @@ catalog:
   vitest: 5.1.0
   zod: ^4.6.7
 
+# One vite for the workspace: the version apps/web pins. Astro (apps/site) asks for ^8.3.3 and
+# would otherwise bring a newer one, which vitest at the root would then pick up instead.
+overrides:
+  vite: 8.3.8
+
 minimumReleaseAgeExclude:
   - "@excalidraw/common@0.18.0-9fbeaed"
   - "@excalidraw/element@0.18.0-9fbeaed"
