@@ -23,6 +23,10 @@ concurrency:
   group: pages
   cancel-in-progress: false
 
+# Astro sends anonymous usage data from every build, CI included, unless this is set.
+env:
+  ASTRO_TELEMETRY_DISABLED: "1"
+
 jobs:
   build:
     runs-on: ubuntu-latest

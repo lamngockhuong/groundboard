@@ -77,6 +77,10 @@ pnpm -C apps/site build          # into apps/site/dist
 pnpm -C apps/site preview        # serves that build
 ```
 
+Astro sends anonymous usage data whenever it runs, and `pnpm build` and `pnpm typecheck` run it
+too. The workflows turn it off with `ASTRO_TELEMETRY_DISABLED=1`; on your machine, export the
+same variable or run `pnpm -C apps/site exec astro telemetry disable` once.
+
 Its typecheck is `astro sync` and then `tsc`, which checks the `.ts` files but not the inside of
 `.astro` files, so logic worth checking lives in `.ts` files (the hero board's data is in
 `src/components/landing/hero-board.ts`). Biome reads only the frontmatter of `.astro` files, so the
