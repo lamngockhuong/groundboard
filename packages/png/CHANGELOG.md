@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.0-rc.3](https://github.com/lamngockhuong/groundboard/compare/png-v0.1.0-rc.2...png-v0.1.0-rc.3) (2026-12-04)
+
+
+### Features
+
+* read the atlas in another language: translation files, translated scenes and a translate skill ([#42](https://github.com/lamngockhuong/groundboard/issues/42)) ([7181e8c](https://github.com/lamngockhuong/groundboard/commit/7181e8c6dce44c0b02a0de5bcf890a90b89ce029))
+
 ## [0.1.0-rc.2](https://github.com/lamngockhuong/groundboard/compare/png-v0.1.0-rc.1...png-v0.1.0-rc.2) (2026-12-02)
 
 

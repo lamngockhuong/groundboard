@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.1.0-rc.3](https://github.com/lamngockhuong/groundboard/compare/v0.1.0-rc.2...v0.1.0-rc.3) (2026-12-04)
+
+
+### Features
+
+* find any text on any board from the viewer's palette ([#48](https://github.com/lamngockhuong/groundboard/issues/48)) ([7a192c3](https://github.com/lamngockhuong/groundboard/commit/7a192c3408026353c16d750a5b34ab7ad7ccb1f0))
+* read the atlas in another language: translation files, translated scenes and a translate skill ([#42](https://github.com/lamngockhuong/groundboard/issues/42)) ([7181e8c](https://github.com/lamngockhuong/groundboard/commit/7181e8c6dce44c0b02a0de5bcf890a90b89ce029))
+
+
+### Bug Fixes
+
+* **web:** show the sample atlas in Japanese in the hosted editor ([#47](https://github.com/lamngockhuong/groundboard/issues/47)) ([5dfc847](https://github.com/lamngockhuong/groundboard/commit/5dfc847f4d171edefc88b4ac183da030f7003659))
+
 ## [0.1.0-rc.2](https://github.com/lamngockhuong/groundboard/compare/v0.1.0-rc.1...v0.1.0-rc.2) (2026-12-02)
 
 
