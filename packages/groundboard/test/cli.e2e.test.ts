@@ -350,6 +350,7 @@ describe("groundboard CLI", () => {
       project,
     );
     expect(JSON.parse(json.stdout).refs[0].ref).toBe("web:cart");
+    expect(JSON.parse(json.stdout).boards.some((b: object) => "search" in b)).toBe(false);
 
     writeFileSync(
       path.join(atlasDir, "flow.board.json"),

@@ -247,6 +247,8 @@ describe("MCP tools in process", () => {
       expect.objectContaining({ slug: "checkout-flow", kind: "flow", status: "ok" }),
     ]);
     expect(result.content[0]?.text).toMatch(/no board defines it/);
+    // The boards' search text is for the viewer, not for an agent checking the atlas.
+    expect(JSON.stringify(result.structuredContent)).not.toContain('"search"');
 
     flow.nodes[0].ref = undefined;
     writeFileSync(path.join(atlasDir, "checkout-flow.board.json"), JSON.stringify(flow));

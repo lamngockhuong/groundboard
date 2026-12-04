@@ -5,6 +5,9 @@ import {
   type ElementRole,
   HANDLER_SHAPES,
   type HandlerShape,
+  LIMITS,
+  SEARCH_LIMITS,
+  type SearchEntry,
 } from "@groundboard/schema";
 import { t } from "./i18n.ts";
 
@@ -20,7 +23,7 @@ import {
 } from "./content-lang.ts";
 import { type Scene, toScene } from "./input.ts";
 import { isStaticMode } from "./mode.ts";
-import { SLUG_PATTERN } from "./route.ts";
+import { NODE_ID_PATTERN, SLUG_PATTERN } from "./route.ts";
 
 export interface Issue {
   path: string;
@@ -140,6 +143,12 @@ export interface AtlasBoard {
   translations?: Record<string, { title?: string; coverage: TranslationCoverage }>;
   /** Set on a copy shown in another language (`atlasIn`): the title as written. */
   sourceTitle?: string;
+  /**
+   * The board's searchable text by the node (or message) a match leads to, with its current
+   * translations. Absent in indexes written before it was carried: the palette then finds the
+   * board by its title only.
+   */
+  search?: SearchEntry[];
 }
 
 export interface AtlasPlace {
@@ -286,6 +295,59 @@ function toIndexTranslations(value: unknown): Pick<AtlasBoard, "translations"> {
   return Object.keys(out).length > 0 ? { translations: out } : {};
 }
 
+/** Most search entries one board keeps: one per node and edge, and one for the board. */
+const MAX_SEARCH_ENTRIES = 1501;
+
+/**
+ * A board's search entries: a non-blank `text`, a `nodeId` only when it is a valid id, and
+ * translations under language codes. Texts are cut to the index's own bounds again, because an
+ * exported index can be edited by hand.
+ */
+function toSearch(value: unknown): Pick<AtlasBoard, "search"> {
+  if (!Array.isArray(value)) return {};
+  const budget = SEARCH_LIMITS.boardChars;
+  /** Characters kept so far, of the source and of each language, each within the budget. */
+  const used = new Map<string, number>();
+  const take = (lang: string, text: string): string | undefined => {
+    const left = budget - (used.get(lang) ?? 0);
+    if (left <= 0) return undefined;
+    const kept = text.slice(0, left);
+    used.set(lang, (used.get(lang) ?? 0) + kept.length);
+    return kept;
+  };
+  const out: SearchEntry[] = [];
+  /** One entry per place: two with the same node would be two rows of one key. */
+  const seen = new Set<string>();
+  for (const entry of value) {
+    if (out.length >= MAX_SEARCH_ENTRIES) break;
+    if (!isRecord(entry) || typeof entry.text !== "string" || entry.text.trim() === "") continue;
+    if (entry.nodeId !== undefined) {
+      if (typeof entry.nodeId !== "string" || !NODE_ID_PATTERN.test(entry.nodeId)) continue;
+    }
+    const place = typeof entry.nodeId === "string" ? entry.nodeId : "";
+    if (seen.has(place)) continue;
+    const text = take("", entry.text);
+    if (text === undefined) break;
+    seen.add(place);
+    // At most as many languages as a board is drawn in.
+    const labels = isRecord(entry.texts) ? withLabels(entry.texts).labels : undefined;
+    const texts: Record<string, string> = {};
+    for (const [lang, translated] of Object.entries(labels ?? {}).slice(
+      0,
+      LIMITS.translationsPerBoard,
+    )) {
+      const kept = take(lang, translated);
+      if (kept !== undefined) texts[lang] = kept;
+    }
+    out.push({
+      ...(place !== "" ? { nodeId: place } : {}),
+      text,
+      ...(Object.keys(texts).length > 0 ? { texts } : {}),
+    });
+  }
+  return out.length > 0 ? { search: out } : {};
+}
+
 /** Reads the export stamp; null when any part of it is missing or of the wrong type. */
 function toStamp(value: unknown): ExportStamp | null {
   if (!isRecord(value)) return null;
@@ -325,6 +387,7 @@ export function toAtlas(value: unknown): AtlasIndex | null {
       warnings: strings(b.warnings),
       ...(isLangCode(b.lang) ? { lang: b.lang } : {}),
       ...toIndexTranslations(b.translations),
+      ...toSearch(b.search),
       issues: isKind(b.kind)
         ? toIssues(b.issues)
         : [{ path: "", message: t("api.unknownBoardKind", { kind: String(b.kind) }) }],

@@ -5,6 +5,7 @@ import {
   type Board,
   boardClaims,
   boardKindOf,
+  boardSearchEntries,
   countGrounding,
   type ElementRole,
   type Grounding,
@@ -13,6 +14,7 @@ import {
   isCheckable,
   isSequenceBoard,
   type LayoutOrigin,
+  LIMITS,
   lintBoardText,
   lintOverlayText,
   lintTranslationText,
@@ -21,9 +23,12 @@ import {
   type NodeKind,
   overlayOrphans,
   parseBoard,
+  type ResolvedTranslation,
   refProblems,
   refsOf,
   resolveTranslation,
+  SEARCH_LIMITS,
+  type SearchEntry,
   type TranslationCoverage,
   unlinkedFlowElements,
 } from "@groundboard/schema";
@@ -109,6 +114,13 @@ export interface AtlasBoardEntry {
    * against any source. Absent when there are none.
    */
   manual?: string[];
+  /**
+   * The board's searchable text, by the node (or message) a match leads to, with its current
+   * translations; see `boardSearchEntries`. Absent on an invalid board and on one with no text.
+   */
+  search?: SearchEntry[];
+  /** Set when the board's text passed the search budget, so `search` holds only its first part. */
+  searchTruncated?: true;
 }
 
 export interface AtlasPlace {
@@ -173,6 +185,17 @@ const BELOW: Record<AtlasRequire, ReadonlySet<Grounding>> = {
   code: new Set<Grounding>(["spec", "none"]),
   spec: new Set<Grounding>(["none"]),
 };
+
+/**
+ * The index without the boards' search text: what a check reports to a person or an agent, who
+ * needs the boards' state rather than every text they hold. Only the viewer reads the text.
+ */
+export function withoutSearch(index: AtlasIndex): AtlasIndex {
+  return {
+    ...index,
+    boards: index.boards.map(({ search: _, searchTruncated: __, ...board }) => board),
+  };
+}
 
 /** Node ids, edge ids and refs (defined, referred to, and `toRef`) of a board. */
 function identities(board: Board): { nodes: Set<string>; edges: Set<string>; refs: Set<string> } {
@@ -337,6 +360,8 @@ export async function buildAtlas(
     const translations: NonNullable<AtlasBoardEntry["translations"]> = {};
     /** Each node's label in every language a current translation gives it in. */
     const labels = new Map<string, Record<string, string>>();
+    /** The translations resolved for the board, for its search text. */
+    const resolvedList: Array<{ lang: string; resolved: ResolvedTranslation }> = [];
     if (translated.files.length > 0 && board.lang === undefined) {
       translationWarnings.push(
         `${slug}${BOARD_FILE_SUFFIX} has translations but does not say its own language; set "lang", e.g. groundboard translate set-lang <lang>`,
@@ -345,6 +370,7 @@ export async function buildAtlas(
     for (const { lang, translation } of translated.files) {
       const name = translationFileName(slug, lang);
       const resolved = await resolveTranslation(board, translation);
+      resolvedList.push({ lang, resolved });
       languages.add(lang);
       translations[lang] = {
         ...(resolved.states["board.title"] === "fresh"
@@ -372,6 +398,16 @@ export async function buildAtlas(
       }
       translationWarnings.push(...lintTranslationText(translation).map((w) => `${name}: ${w}`));
     }
+    // Only the translations the board is drawn in: the first by language code, as the render.
+    const drawn = [...resolvedList]
+      .sort((a, b) => a.lang.localeCompare(b.lang))
+      .slice(0, LIMITS.translationsPerBoard);
+    const search = boardSearchEntries(board, drawn);
+    const searchWarnings = search.truncated
+      ? [
+          `${slug}${BOARD_FILE_SUFFIX}: search text cut at ${SEARCH_LIMITS.boardChars} characters; the palette finds only the first part`,
+        ]
+      : [];
     boards.push({
       slug,
       title: board.title,
@@ -384,6 +420,7 @@ export async function buildAtlas(
         ...lintBoardText(board),
         ...overlayWarnings,
         ...translationWarnings,
+        ...searchWarnings,
       ],
       uncheckedSources: board.sources.filter((s) => !isCheckable(s)).length,
       layoutFrom,
@@ -395,6 +432,8 @@ export async function buildAtlas(
       specOnly: specOnly.slice(0, MAX_SPEC_ONLY_PATHS),
       specOnlyTruncated: specOnly.length > MAX_SPEC_ONLY_PATHS,
       ...(manual.length > 0 ? { manual } : {}),
+      ...(search.entries.length > 0 ? { search: search.entries } : {}),
+      ...(search.truncated ? { searchTruncated: true as const } : {}),
     });
     if (options.require !== undefined) {
       const below = BELOW[options.require];

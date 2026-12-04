@@ -808,6 +808,11 @@ describe("screen atlas", () => {
     expect(stale.staleSourceIds).toEqual(["gone", "moved"]);
     expect(stale.issues).toBeUndefined();
     expect(body.boards.find((b: Json) => b.slug === "broken").issues.length).toBeGreaterThan(0);
+    // Each valid board carries its searchable text; an invalid one has none.
+    const overview = body.boards.find((b: Json) => b.slug === "overview-web");
+    expect(overview.search.length).toBeGreaterThan(0);
+    expect(overview.search.every((e: Json) => typeof e.text === "string")).toBe(true);
+    expect(body.boards.find((b: Json) => b.slug === "broken").search).toBeUndefined();
     for (const leak of ["not found", "lines", "symlink", "missing.tsx", SECRET, base]) {
       expect(text, leak).not.toContain(leak);
     }

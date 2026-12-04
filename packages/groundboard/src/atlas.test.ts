@@ -888,3 +888,72 @@ describe("translations", () => {
     expect(atlas.languages).toEqual(["en"]);
   });
 });
+
+describe("search text", () => {
+  test("indexes each valid board's text with its current translations, never a stale one", async () => {
+    const board = { ...checkoutScreen(), lang: "en" };
+    write("web--checkout.board.json", board);
+    const parsed = parseBoard(board);
+    if (!parsed.ok) throw new Error("invalid");
+    const entries = new Map<string, { text: string; from: string }>([
+      ["nodes.pay.label", { text: "Thanh toán", from: await sourceHash("Pay") }],
+      // Made from text the board no longer has: stale.
+      ["nodes.back.label", { text: "Quay lại", from: await sourceHash("Go back") }],
+    ]);
+    write("web--checkout.vi.json", buildTranslation(parsed.value, "vi", entries));
+    write("broken.board.json", "{");
+    write("flow.board.json", flow());
+    const atlas = await buildAtlas(dir, root);
+    const checkout = atlas.boards.find((b) => b.slug === "web--checkout");
+    const pay = checkout?.search?.find((e) => e.nodeId === "pay");
+    expect(pay?.text.split("\n")).toEqual(["Pay", "pays", "web:checkout/pay-button"]);
+    expect(pay?.texts).toEqual({ vi: "Thanh toán" });
+    expect(checkout?.search?.find((e) => e.nodeId === "back")?.texts).toBeUndefined();
+    expect(checkout?.search?.[0]).toEqual({ text: "What is on checkout?" });
+    expect(checkout && "searchTruncated" in checkout).toBe(false);
+    expect(atlas.boards.find((b) => b.slug === "flow")?.search).toEqual([
+      { text: "How is an order placed?" },
+      { nodeId: "click", text: "Customer pays\nweb:checkout/pay-button" },
+    ]);
+    const broken = atlas.boards.find((b) => b.slug === "broken");
+    expect(broken && "search" in broken).toBe(false);
+  });
+
+  test("indexes only the translations the board is drawn in, the first eight by code", async () => {
+    const board = { ...checkoutScreen(), lang: "en" };
+    write("web--checkout.board.json", board);
+    const parsed = parseBoard(board);
+    if (!parsed.ok) throw new Error("invalid");
+    const langs = ["zh", "de", "es", "fr", "it", "ja", "ko", "pt", "vi"];
+    for (const lang of langs) {
+      const entries = new Map([
+        ["nodes.pay.label", { text: `pay-${lang}`, from: await sourceHash("Pay") }],
+      ]);
+      write(`web--checkout.${lang}.json`, buildTranslation(parsed.value, lang, entries));
+    }
+    const atlas = await buildAtlas(dir, root);
+    const pay = atlas.boards[0]?.search?.find((e) => e.nodeId === "pay");
+    expect(Object.keys(pay?.texts ?? {}).sort()).toEqual(langs.filter((l) => l !== "zh").sort());
+  });
+
+  test("marks a board whose text passes the budget, and warns", async () => {
+    write("long.board.json", {
+      schemaVersion: 1,
+      title: "Long",
+      question: "Many notes?",
+      nodes: Array.from({ length: 120 }, (_, i) => ({
+        id: `n${i}`,
+        kind: "note",
+        label: `${i} `.padEnd(300, "x"),
+      })),
+    });
+    const atlas = await buildAtlas(dir, root);
+    const entry = atlas.boards[0];
+    expect(entry?.searchTruncated).toBe(true);
+    expect(entry?.search?.length).toBeLessThan(121);
+    expect(entry?.warnings).toContain(
+      "long.board.json: search text cut at 32000 characters; the palette finds only the first part",
+    );
+    expect(entry?.status).toBe("ok");
+  });
+});
