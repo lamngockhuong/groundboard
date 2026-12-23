@@ -299,10 +299,10 @@ importers:
     dependencies:
       '@hono/node-server':
         specifier: ^2.1.9
-        version: 2.1.9(hono@4.13.19)
+        version: 2.1.9(hono@4.13.26)
       '@modelcontextprotocol/hono':
         specifier: ~2.0.2
-        version: 2.0.2(@modelcontextprotocol/server@2.4.0)(hono@4.13.19)
+        version: 2.0.2(@modelcontextprotocol/server@2.4.0)(hono@4.13.26)
       '@modelcontextprotocol/server':
         specifier: ~2.4.0
         version: 2.4.0
@@ -313,8 +313,8 @@ importers:
         specifier: 0.8.3
         version: 0.8.3
       hono:
-        specifier: ^4.13.19
-        version: 4.13.19
+        specifier: ^4.13.26
+        version: 4.13.26
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -3399,6 +3399,7 @@ packages:
   dts-resolver@3.0.0:
     resolution: {integrity: sha512-1T1f+z+4tl9XD+m+0HBgWoL/nm0bOIffyWaUuUSBlFg/86IWvfx+wjNaO/ybU0AJzG9/Mi5hBUgGV6zCmWEN7Q==}
     engines: {node: ^22.18.0 || >=24.0.0}
+    deprecated: 'Deprecated: oxc-resolver now has a built-in .d.ts resolver. Use ResolverFactory#resolveDtsSync from oxc-resolver >= 11.25.0 instead. See https://github.com/sxzz/dts-resolver#migration'
     peerDependencies:
       oxc-resolver: '>=11.0.0'
     peerDependenciesMeta:
@@ -3585,8 +3586,8 @@ packages:
   hastscript@9.0.3:
     resolution: {integrity: sha512-1ALZXSmCGmW3h8AMz4R4+QKSKFi7sNgXLVwmwB8FYVtl1CwQ3WDkSAEY/d5tp1g/vbQgq2s1WlHgfO3jbw1TsA==}
 
-  hono@4.13.19:
-    resolution: {integrity: sha512-KmXvQAXwcAHV+muzbIwoJ23niEB5nMoDVr9WcRkU8mvjUECm/1+7v4Jgp7P7a+H6MLFrh+vXrGonGrGS+RQfkA==}
+  hono@4.13.26:
+    resolution: {integrity: sha512-VHFrQfA69ha3J0bpxZ0P0GgoKVv6vMH6kmhYC5jmWfRrDt3z5GspR7UrCSyDAc63reI9VvsfdWvPUXjzNU3xYQ==}
     engines: {node: '>=16.9.0'}
 
   hookable@6.1.2:
@@ -5414,9 +5415,9 @@ snapshots:
 
   '@fontsource/ibm-plex-mono@5.3.0': {}
 
-  '@hono/node-server@2.1.9(hono@4.13.19)':
+  '@hono/node-server@2.1.9(hono@4.13.26)':
     dependencies:
-      hono: 4.13.19
+      hono: 4.13.26
 
   '@iconify/types@2.0.0': {}
 
@@ -5576,10 +5577,10 @@ snapshots:
     dependencies:
       zod: 4.6.7
 
-  '@modelcontextprotocol/hono@2.0.2(@modelcontextprotocol/server@2.4.0)(hono@4.13.19)':
+  '@modelcontextprotocol/hono@2.0.2(@modelcontextprotocol/server@2.4.0)(hono@4.13.26)':
     dependencies:
       '@modelcontextprotocol/server': 2.4.0
-      hono: 4.13.19
+      hono: 4.13.26
 
   '@modelcontextprotocol/server@2.4.0':
     dependencies:
@@ -7961,7 +7962,7 @@ snapshots:
       property-information: 7.2.0
       space-separated-tokens: 2.0.2
 
-  hono@4.13.19: {}
+  hono@4.13.26: {}
 
   hookable@6.1.2: {}
 
