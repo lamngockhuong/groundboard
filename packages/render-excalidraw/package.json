@@ -19,7 +19,7 @@
     "@excalidraw/element": "0.18.0-9fbeaed",
     "@excalidraw/excalidraw": "0.18.1",
     "excalidraw-next": "npm:@excalidraw/excalidraw@0.18.0-9fbeaed",
-    "jsdom": "31.0.1",
+    "jsdom": "31.3.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   }
