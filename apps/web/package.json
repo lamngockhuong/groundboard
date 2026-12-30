@@ -21,19 +21,19 @@
     "@groundboard/layout": "workspace:*",
     "@groundboard/render-excalidraw": "workspace:*",
     "@groundboard/schema": "workspace:*",
-    "fflate": "0.8.3",
+    "fflate": "0.8.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",
-    "@types/react": "19.3.0",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
-    "@vitejs/plugin-react": "6.3.0",
-    "jsdom": "31.0.1",
+    "@vitejs/plugin-react": "6.4.0",
+    "jsdom": "31.3.0",
     "typescript": "catalog:",
-    "vite": "8.3.8",
+    "vite": "8.4.6",
     "vitest": "catalog:"
   }
 }

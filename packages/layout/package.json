@@ -20,7 +20,7 @@
   },
   "dependencies": {
     "@groundboard/schema": "workspace:*",
-    "elkjs": "0.12.1"
+    "elkjs": "0.12.2"
   },
   "devDependencies": {
     "@excalidraw/excalidraw": "0.18.1",
